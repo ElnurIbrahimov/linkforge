@@ -12,7 +12,7 @@ interface Props {
 }
 
 export function PublicPage({ profile, links, socialLinks }: Props) {
-  const theme = getTheme(profile.theme);
+  const theme = { ...getTheme(profile.theme), ...(profile.custom_accent && { accent: profile.custom_accent }), ...(profile.custom_bg && { bg: profile.custom_bg }) };
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -37,6 +37,16 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
 
   const getSocialIcon = (platform: string) => {
     return SOCIAL_PLATFORMS.find((p) => p.id === platform)?.icon || "🔗";
+  };
+
+  const getEmbedUrl = (url: string): string | null => {
+    // YouTube
+    const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]+)/);
+    if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
+    // Spotify
+    const spMatch = url.match(/open\.spotify\.com\/(track|album|playlist|episode)\/([a-zA-Z0-9]+)/);
+    if (spMatch) return `https://open.spotify.com/embed/${spMatch[1]}/${spMatch[2]}`;
+    return null;
   };
 
   const buttonRadius =
@@ -169,6 +179,36 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
                 );
               }
 
+              // Embed type
+              if (link.link_type === "embed") {
+                const embedUrl = getEmbedUrl(link.url);
+                if (embedUrl) {
+                  return (
+                    <div
+                      key={link.id}
+                      className="overflow-hidden"
+                      style={{
+                        borderRadius: buttonRadius,
+                        border: `1px solid ${theme.border}`,
+                        opacity: visible ? 1 : 0,
+                        transform: visible ? "translateY(0)" : "translateY(15px)",
+                        transition: `all 0.4s ease ${0.1 * (index + 2)}s`,
+                      }}
+                    >
+                      <iframe
+                        src={embedUrl}
+                        width="100%"
+                        height={embedUrl.includes("spotify") ? 152 : 270}
+                        frameBorder="0"
+                        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                        allowFullScreen
+                        style={{ display: "block" }}
+                      />
+                    </div>
+                  );
+                }
+              }
+
               return (
                 <a
                   key={link.id}
@@ -186,7 +226,15 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
                     transition: `all 0.4s ease ${0.1 * (index + 2)}s, transform 0.15s, opacity 0.15s`,
                   }}
                 >
-                  <span className="text-lg">{link.icon}</span>
+                  {link.thumbnail_url ? (
+                    <img
+                      src={link.thumbnail_url}
+                      alt=""
+                      className="h-10 w-10 rounded-md object-cover"
+                    />
+                  ) : (
+                    <span className="text-lg">{link.icon}</span>
+                  )}
                   <span className="flex-1 text-sm font-medium">{link.title}</span>
                   <svg
                     width="16"

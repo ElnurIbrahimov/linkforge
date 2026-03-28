@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
 import { PublicPage } from "@/components/PublicPage";
 import type { Metadata } from "next";
 import type { Profile, Link, SocialLink } from "@/lib/types";
@@ -41,11 +42,7 @@ export default async function Home() {
     .single<Profile>();
 
   if (!profile) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-[var(--text3)]">Setting up...</p>
-      </div>
-    );
+    redirect("/setup");
   }
 
   const { data: links } = await supabase

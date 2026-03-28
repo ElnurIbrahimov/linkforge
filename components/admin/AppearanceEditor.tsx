@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import { THEMES } from "@/lib/themes";
+import { THEMES, getTheme } from "@/lib/themes";
+import { HexColorPicker } from "react-colorful";
 import type { Profile } from "@/lib/types";
+import { FONT_OPTIONS } from "@/lib/types";
 
 interface Props {
   profile: Profile;
@@ -161,7 +163,7 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
       </div>
 
       {/* Custom CSS */}
-      <div className="rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+      <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Custom CSS</h3>
         <textarea
           value={profile.custom_css || ""}
@@ -172,6 +174,97 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
           rows={4}
           placeholder="/* Add custom styles here */"
         />
+      </div>
+
+      {/* Font Selector */}
+      <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+        <h3 className="mb-3.5 text-[15px] font-semibold">Font</h3>
+        <div className="flex flex-wrap gap-2.5">
+          {FONT_OPTIONS.map((font) => (
+            <button
+              key={font.id}
+              onClick={() => save({ font: font.id })}
+              className="rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors"
+              style={{
+                borderColor: profile.font === font.id ? "var(--accent)" : "var(--border)",
+                color: profile.font === font.id ? "var(--accent)" : "var(--text2)",
+              }}
+            >
+              {font.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Custom Colors */}
+      <div className="rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+        <h3 className="mb-3.5 text-[15px] font-semibold">Custom Colors</h3>
+        <div className="grid grid-cols-2 gap-4">
+          {/* Accent Color */}
+          <div>
+            <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
+              Accent Color
+            </label>
+            <HexColorPicker
+              color={profile.custom_accent || getTheme(profile.theme).accent}
+              onChange={(color) => {
+                setProfile({ ...profile, custom_accent: color });
+              }}
+              onMouseUp={() => {
+                if (profile.custom_accent) save({ custom_accent: profile.custom_accent });
+              }}
+              style={{ width: "100%", height: 120 }}
+            />
+            <div className="mt-2 flex gap-2">
+              <input
+                value={profile.custom_accent || getTheme(profile.theme).accent}
+                onChange={(e) => setProfile({ ...profile, custom_accent: e.target.value })}
+                onBlur={() => save({ custom_accent: profile.custom_accent })}
+                className="w-full rounded-lg border px-2 py-1.5 font-mono text-xs"
+                style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
+              />
+              <button
+                onClick={() => save({ custom_accent: null })}
+                className="whitespace-nowrap rounded-lg border px-2 py-1.5 text-[10px]"
+                style={{ borderColor: "var(--border)", color: "var(--text3)" }}
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+          {/* Background */}
+          <div>
+            <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
+              Background
+            </label>
+            <HexColorPicker
+              color={profile.custom_bg || getTheme(profile.theme).bg}
+              onChange={(color) => {
+                setProfile({ ...profile, custom_bg: color });
+              }}
+              onMouseUp={() => {
+                if (profile.custom_bg) save({ custom_bg: profile.custom_bg });
+              }}
+              style={{ width: "100%", height: 120 }}
+            />
+            <div className="mt-2 flex gap-2">
+              <input
+                value={profile.custom_bg || getTheme(profile.theme).bg}
+                onChange={(e) => setProfile({ ...profile, custom_bg: e.target.value })}
+                onBlur={() => save({ custom_bg: profile.custom_bg })}
+                className="w-full rounded-lg border px-2 py-1.5 font-mono text-xs"
+                style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
+              />
+              <button
+                onClick={() => save({ custom_bg: null })}
+                className="whitespace-nowrap rounded-lg border px-2 py-1.5 text-[10px]"
+                style={{ borderColor: "var(--border)", color: "var(--text3)" }}
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </>
   );

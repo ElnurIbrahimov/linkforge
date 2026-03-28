@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" fill="none">
+  <rect width="1200" height="630" fill="#0f0c29"/>
+  <rect width="1200" height="630" fill="url(#g)" opacity=".6"/>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1200" y2="630"><stop stop-color="#a78bfa"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs>
+  <text x="600" y="280" text-anchor="middle" fill="white" font-size="72" font-weight="bold" font-family="system-ui">LinkForge</text>
+  <text x="600" y="340" text-anchor="middle" fill="rgba(255,255,255,0.6)" font-size="28" font-family="system-ui">Your link-in-bio page</text>
+</svg>

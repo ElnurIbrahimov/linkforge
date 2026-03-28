@@ -1,5 +1,7 @@
 # LinkForge — Self-Hosted Link-in-Bio Platform
 
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyour-username%2Flinkforge&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY&envDescription=Supabase%20credentials%20from%20your%20project%20dashboard&project-name=linkforge&repository-name=linkforge)
+
 The open-source Linktree alternative you actually own.
 
 ## Features

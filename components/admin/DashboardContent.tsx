@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { AnalyticsEvent } from "@/lib/types";
 import { MiniChart } from "@/components/admin/MiniChart";
 
@@ -22,9 +23,11 @@ export function DashboardContent({ events, prevEvents, links }: Props) {
   const clickChange = prevClicks > 0 ? (((clicks.length - prevClicks) / prevClicks) * 100).toFixed(0) : null;
   const ctrChange = prevCtr > 0 ? (parseFloat(ctr) - prevCtr).toFixed(1) : null;
 
-  // Daily data for chart (last 14 days)
+  const [range, setRange] = useState<14 | 30>(14);
+
+  // Daily data for chart
   const dailyData: number[] = [];
-  for (let i = 13; i >= 0; i--) {
+  for (let i = range - 1; i >= 0; i--) {
     const date = new Date();
     date.setDate(date.getDate() - i);
     const dayStr = date.toISOString().split("T")[0];
@@ -68,8 +71,32 @@ export function DashboardContent({ events, prevEvents, links }: Props) {
 
       {/* Chart */}
       <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
-        <h3 className="mb-3.5 text-[15px] font-semibold">Views (Last 14 Days)</h3>
-        <MiniChart data={dailyData} color="#a78bfa" height={60} />
+        <div className="mb-3.5 flex items-center justify-between">
+          <h3 className="text-[15px] font-semibold">Views (Last {range} Days)</h3>
+          <div className="flex gap-1">
+            <button
+              onClick={() => setRange(14)}
+              className="rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors"
+              style={{
+                background: range === 14 ? "var(--accent)" : "var(--bg3)",
+                color: range === 14 ? "#fff" : "var(--text3)",
+              }}
+            >
+              14d
+            </button>
+            <button
+              onClick={() => setRange(30)}
+              className="rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors"
+              style={{
+                background: range === 30 ? "var(--accent)" : "var(--bg3)",
+                color: range === 30 ? "#fff" : "var(--text3)",
+              }}
+            >
+              30d
+            </button>
+          </div>
+        </div>
+        <MiniChart data={dailyData} color="#a78bfa" height={60} showTooltip />
       </div>
 
       {/* Top Links */}

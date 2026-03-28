@@ -125,3 +125,6 @@ CREATE POLICY "Users can read their own collected emails" ON collected_emails
 -- Owner can delete collected emails
 CREATE POLICY "Users can delete their own collected emails" ON collected_emails
   FOR DELETE USING (profile_id IN (SELECT id FROM profiles WHERE user_id = auth.uid()));
+
+-- Enforce single user
+ALTER TABLE profiles ADD CONSTRAINT profiles_user_id_unique UNIQUE (user_id);

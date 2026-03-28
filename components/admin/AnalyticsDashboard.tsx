@@ -92,7 +92,7 @@ export function AnalyticsDashboard({ events, links }: Props) {
       {/* Traffic chart */}
       <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Traffic (Last 14 Days)</h3>
-        <MiniChart data={dailyData} color="#a78bfa" height={70} />
+        <MiniChart data={dailyData} color="#a78bfa" height={70} showTooltip />
       </div>
 
       {/* Grid: Countries + Devices */}
@@ -133,6 +133,7 @@ export function AnalyticsDashboard({ events, links }: Props) {
                   style={{
                     width: `${Math.round((devices[device] / totalDevices) * 100)}%`,
                     background: device === "mobile" ? "var(--accent)" : device === "desktop" ? "#ec4899" : "#fbbf24",
+                    transition: "width 0.8s ease-out",
                   }}
                 />
               </div>

@@ -57,6 +57,23 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
         )}
       </div>
 
+      {/* Custom Domain */}
+      <Card title="Custom Domain">
+        <p className="mb-3 text-[13px]" style={{ color: "var(--text3)" }}>
+          To use a custom domain, add it in your Vercel project settings under{" "}
+          <strong>Settings &rarr; Domains</strong>, then update your DNS records as instructed.
+        </p>
+        <a
+          href="https://vercel.com/docs/concepts/projects/domains"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs transition-colors hover:border-[var(--accent)]"
+          style={{ borderColor: "var(--border)", color: "var(--text2)" }}
+        >
+          Open Vercel Domain Settings &rarr;
+        </a>
+      </Card>
+
       {/* SEO */}
       <Card title="SEO & Meta">
         <Field label="Page Title">

@@ -13,6 +13,8 @@ export interface Profile {
   og_image_url: string | null;
   ga_tracking_id: string | null;
   fb_pixel_id: string | null;
+  custom_accent: string | null;
+  custom_bg: string | null;
   show_branding: boolean;
   collect_emails: boolean;
   webhook_url: string | null;
@@ -60,6 +62,14 @@ export interface CollectedEmail {
   email: string;
   created_at: string;
 }
+
+export const FONT_OPTIONS = [
+  { id: "outfit", label: "Outfit" },
+  { id: "inter", label: "Inter" },
+  { id: "dm-sans", label: "DM Sans" },
+  { id: "space-grotesk", label: "Space Grotesk" },
+  { id: "plus-jakarta", label: "Plus Jakarta Sans" },
+] as const;
 
 export const SOCIAL_PLATFORMS = [
   { id: "twitter", label: "X / Twitter", icon: "𝕏" },

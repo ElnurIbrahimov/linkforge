@@ -2,10 +2,46 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDeviceType, getBrowser } from "@/lib/analytics";
 
+// Simple in-memory rate limiter: 60 requests per minute per IP
+const rateMap = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT = 60;
+const RATE_WINDOW = 60_000; // 1 minute
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const entry = rateMap.get(ip);
+  if (!entry || now > entry.resetAt) {
+    rateMap.set(ip, { count: 1, resetAt: now + RATE_WINDOW });
+    return false;
+  }
+  entry.count++;
+  return entry.count > RATE_LIMIT;
+}
+
+const VALID_EVENT_TYPES = ["page_view", "link_click", "email_collect"];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function POST(request: NextRequest) {
   try {
+    const forwarded = request.headers.get("x-forwarded-for");
+    const ip = forwarded?.split(",")[0]?.trim() || "unknown";
+
+    if (isRateLimited(ip)) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
+
     const body = await request.json();
     const { event_type, link_id, email } = body;
+
+    // Validate event_type
+    if (!VALID_EVENT_TYPES.includes(event_type)) {
+      return NextResponse.json({ error: "Invalid event_type" }, { status: 400 });
+    }
+
+    // Validate link_id is UUID if provided
+    if (link_id && !UUID_RE.test(link_id)) {
+      return NextResponse.json({ error: "Invalid link_id" }, { status: 400 });
+    }
 
     const supabase = createAdminClient();
 
@@ -40,25 +76,25 @@ export async function POST(request: NextRequest) {
     }
 
     // Get geo data from IP
-    const forwarded = request.headers.get("x-forwarded-for");
-    const ip = forwarded?.split(",")[0]?.trim() || "unknown";
     const userAgent = request.headers.get("user-agent") || "";
     const referrer = request.headers.get("referer") || body.referrer || null;
 
     let country = null;
     let city = null;
 
-    // Try free IP geolocation (best-effort)
+    // Try free IP geolocation (best-effort, with 2s timeout)
     if (ip !== "unknown" && ip !== "127.0.0.1" && ip !== "::1") {
       try {
-        const geoRes = await fetch(`http://ip-api.com/json/${ip}?fields=country,city`);
+        const geoRes = await fetch(`http://ip-api.com/json/${ip}?fields=country,city`, {
+          signal: AbortSignal.timeout(2000),
+        });
         if (geoRes.ok) {
           const geo = await geoRes.json();
           country = geo.country || null;
           city = geo.city || null;
         }
       } catch {
-        // Geo lookup failed — that's fine
+        // Geo lookup failed or timed out — that's fine
       }
     }
 

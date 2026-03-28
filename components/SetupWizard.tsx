@@ -31,9 +31,15 @@ export function SetupWizard() {
     setLoading(true);
     setError("");
 
-    const { error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({ email, password });
     if (error) {
       setError(error.message);
+      setLoading(false);
+      return;
+    }
+
+    if (!data.session) {
+      setError("Check your email to confirm your account, then sign in at /login");
       setLoading(false);
       return;
     }

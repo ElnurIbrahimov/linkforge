@@ -15,7 +15,7 @@
 }
 
 body {
-  font-family: "Outfit", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-outfit), system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
@@ -41,4 +41,9 @@ input:focus,
 textarea:focus,
 select:focus {
   outline: none;
+  border-color: var(--accent) !important;
+}
+
+.font-mono {
+  font-family: var(--font-mono), 'Courier New', monospace;
 }

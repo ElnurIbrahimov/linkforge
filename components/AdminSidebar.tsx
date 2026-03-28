@@ -73,7 +73,7 @@ export function AdminSidebar({ displayName, mobileOpen, onCloseMobile }: Props) 
               key={item.href}
               href={item.href}
               onClick={onCloseMobile}
-              className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[13.5px] font-medium transition-colors ${
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[13.5px] font-medium transition-all duration-150 ${
                 isActive(item.href)
                   ? "text-[var(--accent)]"
                   : "text-[var(--text2)] hover:bg-[var(--bg3)] hover:text-[var(--text)]"
@@ -97,11 +97,12 @@ export function AdminSidebar({ displayName, mobileOpen, onCloseMobile }: Props) 
             </div>
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] font-semibold">{displayName}</div>
+              <div className="truncate text-[10px] font-mono" style={{ color: "var(--accent)" }}>linkforge.app</div>
             </div>
           </div>
           <button
             onClick={handleLogout}
-            className="mt-2 w-full rounded-lg px-3 py-1.5 text-left text-xs transition-colors"
+            className="mt-2 w-full rounded-lg px-3 py-1.5 text-left text-xs hover:text-[var(--text)] hover:bg-[var(--bg3)] rounded-lg transition-all"
             style={{ color: "var(--text3)" }}
           >
             Sign out

@@ -78,7 +78,7 @@ export function PhonePreview({ profile, links, socialLinks = [], theme: themeId 
                 .map((link) => (
                   <div
                     key={link.id}
-                    className="flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-[13px] font-medium"
+                    className="flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-[13px] font-medium cursor-pointer transition-all hover:scale-[1.02] hover:opacity-90"
                     style={{
                       background: theme.card,
                       border: `1px solid ${theme.border}`,

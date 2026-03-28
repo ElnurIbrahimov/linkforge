@@ -31,30 +31,11 @@ export async function proxy(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
 
-  // Check if setup is needed (no profiles exist)
-  if (path !== "/setup" && path !== "/login" && !path.startsWith("/api")) {
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("id")
-      .limit(1);
-
-    if (!profiles || profiles.length === 0) {
-      // No profile exists — redirect to setup (unless already there)
-      if (path !== "/setup") {
-        const url = request.nextUrl.clone();
-        url.pathname = "/setup";
-        return NextResponse.redirect(url);
-      }
-    }
-  }
-
   // Protect admin routes
-  if (path.startsWith("/admin")) {
-    if (!user) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/login";
-      return NextResponse.redirect(url);
-    }
+  if (path.startsWith("/admin") && !user) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    return NextResponse.redirect(url);
   }
 
   // Redirect logged-in users away from login
@@ -66,9 +47,3 @@ export async function proxy(request: NextRequest) {
 
   return supabaseResponse;
 }
-
-export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
-};

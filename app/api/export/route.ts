@@ -23,9 +23,10 @@ export async function GET() {
 
   const { data: events } = await supabase
     .from("analytics_events")
-    .select("*")
+    .select("event_type, link_id, referrer, country, city, device_type, browser, created_at")
     .eq("profile_id", profile.id)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(50000);
 
   if (!events || events.length === 0) {
     return new NextResponse("No data to export", { status: 200 });

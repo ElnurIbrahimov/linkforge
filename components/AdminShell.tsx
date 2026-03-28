@@ -16,7 +16,7 @@ export function AdminShell({ profile, links, socialLinks, children }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex h-screen overflow-hidden" style={{ background: "var(--bg)" }}>
+    <div className="flex h-screen overflow-hidden text-sm" style={{ background: "var(--bg)" }}>
       {/* Mobile header */}
       <div
         className="fixed left-0 right-0 top-0 z-30 flex h-[54px] items-center justify-between border-b px-4 lg:hidden"
@@ -54,7 +54,7 @@ export function AdminShell({ profile, links, socialLinks, children }: Props) {
 
         {/* Preview panel */}
         <div
-          className="hidden min-w-[340px] items-center justify-center border-l p-6 xl:flex"
+          className="hidden min-w-[340px] items-center justify-center border-l p-6 min-[1100px]:flex"
           style={{ background: "var(--bg2)", borderColor: "var(--border)" }}
         >
           <PhonePreview

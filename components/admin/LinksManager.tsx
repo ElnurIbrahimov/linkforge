@@ -134,6 +134,7 @@ export function LinksManager({ profileId, initialLinks }: Props) {
             >
               <option value="link">Link</option>
               <option value="header">Header</option>
+              <option value="embed">Embed</option>
             </select>
             <input
               value={newIcon}
@@ -212,6 +213,35 @@ export function LinksManager({ profileId, initialLinks }: Props) {
                     style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
                   />
                 )}
+                {/* Thumbnail Upload */}
+                <div className="flex items-center gap-2">
+                  <label className="cursor-pointer rounded border px-2 py-1 text-[11px]" style={{ borderColor: "var(--border)", color: "var(--text2)" }}>
+                    {link.thumbnail_url ? "Change Thumbnail" : "Add Thumbnail"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const ext = file.name.split(".").pop();
+                        const path = `thumbnails/${link.id}.${ext}`;
+                        const { error } = await supabase.storage
+                          .from("avatars")
+                          .upload(path, file, { upsert: true });
+                        if (!error) {
+                          const { data: urlData } = supabase.storage.from("avatars").getPublicUrl(path);
+                          updateLink(link.id, "thumbnail_url", urlData.publicUrl);
+                        }
+                      }}
+                    />
+                  </label>
+                  {link.thumbnail_url && (
+                    <span className="text-[10px]" style={{ color: "var(--green)" }}>
+                      ✓ Has thumbnail
+                    </span>
+                  )}
+                </div>
                 <button
                   onClick={() => setEditing(null)}
                   className="text-xs font-medium"
