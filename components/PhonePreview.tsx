@@ -83,6 +83,8 @@ export function PhonePreview({ profile, links, socialLinks = [], theme: themeId 
                       background: theme.card,
                       border: `1px solid ${theme.border}`,
                       color: theme.text,
+                      backdropFilter: (themeId || profile.theme) === "glass" ? "blur(8px)" : undefined,
+                      WebkitBackdropFilter: (themeId || profile.theme) === "glass" ? "blur(8px)" : undefined,
                     }}
                   >
                     <span className="text-base">{link.icon}</span>

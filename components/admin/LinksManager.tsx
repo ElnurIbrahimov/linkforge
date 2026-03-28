@@ -242,6 +242,42 @@ export function LinksManager({ profileId, initialLinks }: Props) {
                     </span>
                   )}
                 </div>
+                {/* Scheduling */}
+                <div className="mt-2 flex gap-2">
+                  <div className="flex-1">
+                    <label className="block text-[10px] mb-0.5" style={{ color: "var(--text3)" }}>Starts at</label>
+                    <input
+                      type="datetime-local"
+                      value={link.starts_at ? new Date(link.starts_at).toISOString().slice(0, 16) : ""}
+                      onChange={(e) => {
+                        const val = e.target.value ? new Date(e.target.value).toISOString() : null;
+                        updateLink(link.id, "starts_at", val || "");
+                      }}
+                      className="w-full rounded border px-2 py-1 text-xs"
+                      style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-[10px] mb-0.5" style={{ color: "var(--text3)" }}>Expires at</label>
+                    <input
+                      type="datetime-local"
+                      value={link.expires_at ? new Date(link.expires_at).toISOString().slice(0, 16) : ""}
+                      onChange={(e) => {
+                        const val = e.target.value ? new Date(e.target.value).toISOString() : null;
+                        updateLink(link.id, "expires_at", val || "");
+                      }}
+                      className="w-full rounded border px-2 py-1 text-xs"
+                      style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
+                    />
+                  </div>
+                </div>
+                {(link.starts_at || link.expires_at) && (
+                  <div className="mt-1 flex items-center gap-2 text-[10px]" style={{ color: "var(--accent)" }}>
+                    ⏰ Scheduled
+                    {link.starts_at && <span>from {new Date(link.starts_at).toLocaleDateString()}</span>}
+                    {link.expires_at && <span>until {new Date(link.expires_at).toLocaleDateString()}</span>}
+                  </div>
+                )}
                 <button
                   onClick={() => setEditing(null)}
                   className="text-xs font-medium"
@@ -252,7 +288,12 @@ export function LinksManager({ profileId, initialLinks }: Props) {
               </div>
             ) : (
               <>
-                <div className="truncate text-sm font-medium">{link.title}</div>
+                <div className="truncate text-sm font-medium">
+                  {link.title}
+                  {(link.starts_at || link.expires_at) && (
+                    <span className="text-[10px]" style={{ color: "var(--accent)" }}> ⏰</span>
+                  )}
+                </div>
                 {link.link_type !== "header" && (
                   <div className="truncate text-[11px] font-mono" style={{ color: "var(--text3)" }}>
                     {link.url}

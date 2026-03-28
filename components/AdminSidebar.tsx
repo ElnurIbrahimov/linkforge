@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 const nav = [
   { href: "/admin", label: "Dashboard", icon: "📊" },
   { href: "/admin/links", label: "Links", icon: "🔗" },
+  { href: "/admin/socials", label: "Socials", icon: "🌐" },
   { href: "/admin/appearance", label: "Appearance", icon: "🎨" },
   { href: "/admin/analytics", label: "Analytics", icon: "📈" },
   { href: "/admin/settings", label: "Settings", icon: "⚙️" },

@@ -32,6 +32,8 @@ CREATE TABLE links (
   icon TEXT DEFAULT '🔗',
   thumbnail_url TEXT,
   link_type TEXT DEFAULT 'link',
+  starts_at TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ,
   sort_order INTEGER NOT NULL DEFAULT 0,
   enabled BOOLEAN DEFAULT true,
   created_at TIMESTAMPTZ DEFAULT NOW()

@@ -59,6 +59,7 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
           : "12px";
 
   const isOutlineStyle = profile.button_style === "outline";
+  const isAnimatedBg = ["glass", "aurora", "cyberpunk"].includes(profile.theme);
 
   return (
     <>
@@ -94,6 +95,19 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
         className="flex min-h-screen flex-col items-center justify-start"
         style={{ background: theme.bg, color: theme.text }}
       >
+        {isAnimatedBg && (
+          <div
+            className="pointer-events-none fixed inset-0"
+            style={{
+              background: profile.theme === "glass"
+                ? "radial-gradient(ellipse at 20% 50%, rgba(56,189,248,0.12) 0%, transparent 50%), radial-gradient(ellipse at 80% 50%, rgba(139,92,246,0.12) 0%, transparent 50%)"
+                : profile.theme === "aurora"
+                ? "radial-gradient(ellipse at 30% 20%, rgba(192,132,252,0.15) 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, rgba(56,189,248,0.1) 0%, transparent 50%)"
+                : "radial-gradient(ellipse at 20% 80%, rgba(34,211,238,0.1) 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, rgba(168,85,247,0.1) 0%, transparent 50%)",
+              animation: "pulse 8s ease-in-out infinite alternate",
+            }}
+          />
+        )}
         <div className="w-full max-w-[480px] px-6 py-12">
           {/* Avatar */}
           <div
@@ -216,11 +230,14 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => handleLinkClick(link.id)}
-                  className="flex items-center gap-3 px-4 py-3.5 transition-all hover:scale-[1.02] hover:opacity-90"
+                  className="lf-link flex items-center gap-3 px-4 py-3.5 transition-all hover:scale-[1.02] hover:opacity-90"
                   style={{
                     background: isOutlineStyle ? "transparent" : theme.card,
                     border: `1px solid ${isOutlineStyle ? theme.accent : theme.border}`,
                     borderRadius: buttonRadius,
+                    backdropFilter: profile.theme === "glass" ? "blur(12px)" : undefined,
+                    WebkitBackdropFilter: profile.theme === "glass" ? "blur(12px)" : undefined,
+                    boxShadow: `0 0 0 0 ${theme.accent}00`,
                     opacity: visible ? 1 : 0,
                     transform: visible ? "translateY(0)" : "translateY(15px)",
                     transition: `all 0.4s ease ${0.1 * (index + 2)}s, transform 0.15s, opacity 0.15s`,
@@ -266,12 +283,29 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
               Powered by <strong>LinkForge</strong>
             </p>
           )}
+          {profile.show_branding && (
+            <div className="mt-2 text-center text-[9px]" style={{ opacity: 0.15 }}>
+              Built with Next.js &middot; Loads in &lt;100ms
+            </div>
+          )}
         </div>
 
         {/* Custom CSS */}
         {profile.custom_css && (
           <style dangerouslySetInnerHTML={{ __html: profile.custom_css }} />
         )}
+        <style dangerouslySetInnerHTML={{ __html: `
+          @keyframes pulse {
+            0% { opacity: 0.5; transform: scale(1); }
+            100% { opacity: 1; transform: scale(1.05); }
+          }
+          .lf-link:hover {
+            box-shadow: 0 4px 20px ${theme.accent}33;
+          }
+          .lf-link {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+          }
+        ` }} />
       </div>
     </>
   );

@@ -32,6 +32,8 @@ export interface Link {
   link_type: string;
   sort_order: number;
   enabled: boolean;
+  starts_at: string | null;
+  expires_at: string | null;
   created_at: string;
 }
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import type { Profile, CollectedEmail } from "@/lib/types";
+import { QRCode } from "@/components/admin/QRCode";
 
 interface Props {
   profile: Profile;
@@ -72,6 +73,14 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
         >
           Open Vercel Domain Settings &rarr;
         </a>
+      </Card>
+
+      {/* QR Code */}
+      <Card title="QR Code">
+        <p className="mb-4 text-[13px]" style={{ color: "var(--text3)" }}>
+          Share your page with a scannable QR code
+        </p>
+        <QRCode url={typeof window !== "undefined" ? window.location.origin : "https://your-domain.com"} />
       </Card>
 
       {/* SEO */}
@@ -197,6 +206,13 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
           style={{ borderColor: "var(--border)", color: "var(--text2)" }}
         >
           📥 Export Analytics as CSV
+        </a>
+        <a
+          href="/api/export-emails"
+          className="inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs transition-colors hover:border-[var(--text3)]"
+          style={{ borderColor: "var(--border)", color: "var(--text2)" }}
+        >
+          📧 Export Emails as CSV
         </a>
       </Card>
 

@@ -53,6 +53,13 @@ export default async function Home() {
     .order("sort_order", { ascending: true })
     .returns<Link[]>();
 
+  const now = new Date().toISOString();
+  const activeLinks = (links || []).filter((link) => {
+    if (link.starts_at && link.starts_at > now) return false;
+    if (link.expires_at && link.expires_at < now) return false;
+    return true;
+  });
+
   const { data: socialLinks } = await supabase
     .from("social_links")
     .select("*")
@@ -63,7 +70,7 @@ export default async function Home() {
   return (
     <PublicPage
       profile={profile}
-      links={links || []}
+      links={activeLinks}
       socialLinks={socialLinks || []}
     />
   );
