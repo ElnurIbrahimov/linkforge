@@ -1,0 +1,279 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { getTheme } from "@/lib/themes";
+import { SOCIAL_PLATFORMS } from "@/lib/types";
+import type { Profile, Link, SocialLink } from "@/lib/types";
+
+interface Props {
+  profile: Profile;
+  links: Link[];
+  socialLinks: SocialLink[];
+}
+
+export function PublicPage({ profile, links, socialLinks }: Props) {
+  const theme = getTheme(profile.theme);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    // Track page view
+    fetch("/api/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event_type: "page_view" }),
+    }).catch(() => {});
+
+    // Trigger staggered animation
+    requestAnimationFrame(() => setVisible(true));
+  }, []);
+
+  const handleLinkClick = (linkId: string) => {
+    fetch("/api/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event_type: "link_click", link_id: linkId }),
+    }).catch(() => {});
+  };
+
+  const getSocialIcon = (platform: string) => {
+    return SOCIAL_PLATFORMS.find((p) => p.id === platform)?.icon || "🔗";
+  };
+
+  const buttonRadius =
+    profile.button_style === "pill"
+      ? "9999px"
+      : profile.button_style === "square"
+        ? "4px"
+        : profile.button_style === "outline"
+          ? "12px"
+          : "12px";
+
+  const isOutlineStyle = profile.button_style === "outline";
+
+  return (
+    <>
+      {profile.ga_tracking_id && (
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){dataLayer.push(arguments);}
+              gtag('js', new Date());
+              gtag('config', '${profile.ga_tracking_id}');
+            `,
+          }}
+        />
+      )}
+      {profile.fb_pixel_id && (
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+              n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+              n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+              t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+              document,'script','https://connect.facebook.net/en_US/fbevents.js');
+              fbq('init', '${profile.fb_pixel_id}');
+              fbq('track', 'PageView');
+            `,
+          }}
+        />
+      )}
+
+      <div
+        className="flex min-h-screen flex-col items-center justify-start"
+        style={{ background: theme.bg, color: theme.text }}
+      >
+        <div className="w-full max-w-[480px] px-6 py-12">
+          {/* Avatar */}
+          <div
+            className="mx-auto mb-4 flex h-24 w-24 items-center justify-center overflow-hidden rounded-full text-3xl font-bold"
+            style={{
+              border: `3px solid ${theme.accent}`,
+              background: profile.avatar_url
+                ? `url(${profile.avatar_url}) center/cover`
+                : `linear-gradient(135deg, ${theme.accent}, #ec4899)`,
+            }}
+          >
+            {!profile.avatar_url && profile.display_name.charAt(0).toUpperCase()}
+          </div>
+
+          {/* Name & Bio */}
+          <h1
+            className="mb-1 text-center text-xl font-bold"
+            style={{
+              opacity: visible ? 1 : 0,
+              transform: visible ? "translateY(0)" : "translateY(10px)",
+              transition: "all 0.5s ease",
+            }}
+          >
+            {profile.display_name}
+          </h1>
+          {profile.bio && (
+            <p
+              className="mx-auto mb-6 max-w-[320px] text-center text-sm leading-relaxed"
+              style={{
+                opacity: visible ? 0.7 : 0,
+                transform: visible ? "translateY(0)" : "translateY(10px)",
+                transition: "all 0.5s ease 0.1s",
+              }}
+            >
+              {profile.bio}
+            </p>
+          )}
+
+          {/* Social Icons */}
+          {socialLinks.length > 0 && (
+            <div
+              className="mb-8 flex justify-center gap-3"
+              style={{
+                opacity: visible ? 1 : 0,
+                transform: visible ? "translateY(0)" : "translateY(10px)",
+                transition: "all 0.5s ease 0.2s",
+              }}
+            >
+              {socialLinks.map((social) => (
+                <a
+                  key={social.id}
+                  href={social.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-base transition-transform hover:scale-110"
+                  style={{
+                    background: theme.card,
+                    border: `1px solid ${theme.border}`,
+                  }}
+                >
+                  {getSocialIcon(social.platform)}
+                </a>
+              ))}
+            </div>
+          )}
+
+          {/* Links */}
+          <div className="flex flex-col gap-3">
+            {links.map((link, index) => {
+              if (link.link_type === "header") {
+                return (
+                  <div
+                    key={link.id}
+                    className="mt-2 text-center text-xs font-semibold uppercase tracking-widest"
+                    style={{
+                      opacity: visible ? 0.5 : 0,
+                      transform: visible ? "translateY(0)" : "translateY(15px)",
+                      transition: `all 0.4s ease ${0.15 * (index + 2)}s`,
+                    }}
+                  >
+                    {link.title}
+                  </div>
+                );
+              }
+
+              return (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => handleLinkClick(link.id)}
+                  className="flex items-center gap-3 px-4 py-3.5 transition-all hover:scale-[1.02] hover:opacity-90"
+                  style={{
+                    background: isOutlineStyle ? "transparent" : theme.card,
+                    border: `1px solid ${isOutlineStyle ? theme.accent : theme.border}`,
+                    borderRadius: buttonRadius,
+                    opacity: visible ? 1 : 0,
+                    transform: visible ? "translateY(0)" : "translateY(15px)",
+                    transition: `all 0.4s ease ${0.1 * (index + 2)}s, transform 0.15s, opacity 0.15s`,
+                  }}
+                >
+                  <span className="text-lg">{link.icon}</span>
+                  <span className="flex-1 text-sm font-medium">{link.title}</span>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ opacity: 0.3 }}
+                  >
+                    <path d="M7 17L17 7M17 7H7M17 7V17" />
+                  </svg>
+                </a>
+              );
+            })}
+          </div>
+
+          {/* Email Collection */}
+          {profile.collect_emails && <EmailCollector theme={theme} />}
+
+          {/* Branding */}
+          {profile.show_branding && (
+            <p
+              className="mt-10 text-center text-[10px]"
+              style={{ opacity: 0.3 }}
+            >
+              Powered by <strong>LinkForge</strong>
+            </p>
+          )}
+        </div>
+
+        {/* Custom CSS */}
+        {profile.custom_css && (
+          <style dangerouslySetInnerHTML={{ __html: profile.custom_css }} />
+        )}
+      </div>
+    </>
+  );
+}
+
+function EmailCollector({ theme }: { theme: ReturnType<typeof getTheme> }) {
+  const [email, setEmail] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email) return;
+    await fetch("/api/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event_type: "email_collect", email }),
+    });
+    setSubmitted(true);
+  };
+
+  if (submitted) {
+    return (
+      <p className="mt-6 text-center text-sm" style={{ color: theme.accent }}>
+        Thanks for subscribing!
+      </p>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-6 flex gap-2">
+      <input
+        type="email"
+        placeholder="Enter your email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        required
+        className="flex-1 rounded-lg border px-3 py-2 text-sm"
+        style={{
+          background: theme.card,
+          borderColor: theme.border,
+          color: theme.text,
+        }}
+      />
+      <button
+        type="submit"
+        className="rounded-lg px-4 py-2 text-sm font-semibold text-white"
+        style={{ background: theme.accent }}
+      >
+        Subscribe
+      </button>
+    </form>
+  );
+}

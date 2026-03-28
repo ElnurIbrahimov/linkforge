@@ -1,0 +1,281 @@
+"use client";
+
+import { useState, useRef } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
+import type { Link } from "@/lib/types";
+
+interface Props {
+  profileId: string;
+  initialLinks: Link[];
+}
+
+export function LinksManager({ profileId, initialLinks }: Props) {
+  const [links, setLinks] = useState<Link[]>(initialLinks);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newUrl, setNewUrl] = useState("");
+  const [newIcon, setNewIcon] = useState("🔗");
+  const [newType, setNewType] = useState("link");
+  const dragItem = useRef<number | null>(null);
+  const dragOver = useRef<number | null>(null);
+  const router = useRouter();
+  const supabase = createClient();
+
+  const saveOrder = async (updatedLinks: Link[]) => {
+    const ordered = updatedLinks.map((l, i) => ({ ...l, sort_order: i }));
+    setLinks(ordered);
+    for (const link of ordered) {
+      await supabase.from("links").update({ sort_order: link.sort_order }).eq("id", link.id);
+    }
+    router.refresh();
+  };
+
+  const handleDragStart = (index: number) => {
+    dragItem.current = index;
+  };
+
+  const handleDragEnter = (index: number) => {
+    dragOver.current = index;
+  };
+
+  const handleDragEnd = () => {
+    if (dragItem.current === null || dragOver.current === null) return;
+    const items = [...links];
+    const [dragged] = items.splice(dragItem.current, 1);
+    items.splice(dragOver.current, 0, dragged);
+    dragItem.current = null;
+    dragOver.current = null;
+    saveOrder(items);
+  };
+
+  const toggleLink = async (id: string) => {
+    const link = links.find((l) => l.id === id);
+    if (!link) return;
+    const updated = !link.enabled;
+    setLinks(links.map((l) => (l.id === id ? { ...l, enabled: updated } : l)));
+    await supabase.from("links").update({ enabled: updated }).eq("id", id);
+    router.refresh();
+  };
+
+  const addLink = async () => {
+    if (!newTitle || (newType !== "header" && !newUrl)) return;
+
+    const { data } = await supabase
+      .from("links")
+      .insert({
+        profile_id: profileId,
+        title: newTitle,
+        url: newType === "header" ? "#" : newUrl,
+        icon: newIcon,
+        link_type: newType,
+        sort_order: links.length,
+      })
+      .select()
+      .single();
+
+    if (data) {
+      setLinks([...links, data]);
+      setNewTitle("");
+      setNewUrl("");
+      setNewIcon("🔗");
+      setNewType("link");
+      setAdding(false);
+      router.refresh();
+    }
+  };
+
+  const deleteLink = async (id: string) => {
+    setLinks(links.filter((l) => l.id !== id));
+    await supabase.from("links").delete().eq("id", id);
+    router.refresh();
+  };
+
+  const updateLink = async (id: string, field: string, value: string) => {
+    setLinks(links.map((l) => (l.id === id ? { ...l, [field]: value } : l)));
+    await supabase
+      .from("links")
+      .update({ [field]: value })
+      .eq("id", id);
+    router.refresh();
+  };
+
+  return (
+    <>
+      <div className="mb-5 flex items-center justify-between">
+        <div>
+          <h1 className="mb-1 text-2xl font-bold tracking-tight">Links</h1>
+          <p className="text-[13px]" style={{ color: "var(--text3)" }}>
+            Drag to reorder. Toggle to show/hide.
+          </p>
+        </div>
+        <button
+          onClick={() => setAdding(true)}
+          className="rounded-lg px-[18px] py-2.5 text-[13px] font-semibold text-white transition-all hover:brightness-110"
+          style={{ background: "linear-gradient(135deg, var(--accent), #ec4899)" }}
+        >
+          + Add Link
+        </button>
+      </div>
+
+      {/* Add form */}
+      {adding && (
+        <div
+          className="mb-4 rounded-xl border p-4"
+          style={{ background: "var(--bg2)", borderColor: "var(--accent)" }}
+        >
+          <div className="mb-3 flex gap-2">
+            <select
+              value={newType}
+              onChange={(e) => setNewType(e.target.value)}
+              className="rounded-lg border px-3 py-2 text-sm"
+              style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
+            >
+              <option value="link">Link</option>
+              <option value="header">Header</option>
+            </select>
+            <input
+              value={newIcon}
+              onChange={(e) => setNewIcon(e.target.value)}
+              className="w-14 rounded-lg border px-2 py-2 text-center text-sm"
+              style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
+              placeholder="🔗"
+            />
+          </div>
+          <input
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            className="mb-2 w-full rounded-lg border px-3 py-2 text-sm"
+            style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
+            placeholder="Link title"
+            autoFocus
+          />
+          {newType !== "header" && (
+            <input
+              value={newUrl}
+              onChange={(e) => setNewUrl(e.target.value)}
+              className="mb-3 w-full rounded-lg border px-3 py-2 text-sm"
+              style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
+              placeholder="https://..."
+            />
+          )}
+          <div className="flex gap-2">
+            <button
+              onClick={addLink}
+              className="rounded-lg px-4 py-2 text-sm font-semibold text-white"
+              style={{ background: "var(--accent)" }}
+            >
+              Add
+            </button>
+            <button
+              onClick={() => setAdding(false)}
+              className="rounded-lg border px-4 py-2 text-sm"
+              style={{ borderColor: "var(--border)", color: "var(--text2)" }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Links list */}
+      {links.map((link, index) => (
+        <div
+          key={link.id}
+          draggable
+          onDragStart={() => handleDragStart(index)}
+          onDragEnter={() => handleDragEnter(index)}
+          onDragEnd={handleDragEnd}
+          onDragOver={(e) => e.preventDefault()}
+          className="mb-2 flex items-center gap-3 rounded-[10px] border border-transparent px-3.5 py-3.5 transition-colors hover:border-[var(--border)]"
+          style={{ background: "var(--bg3)" }}
+        >
+          <span className="cursor-grab select-none text-base" style={{ color: "var(--text3)" }}>
+            ⠿
+          </span>
+          <span className="w-7 text-center text-xl">{link.icon}</span>
+          <div className="min-w-0 flex-1">
+            {editing === link.id ? (
+              <div className="space-y-1.5">
+                <input
+                  value={link.title}
+                  onChange={(e) => updateLink(link.id, "title", e.target.value)}
+                  className="w-full rounded border px-2 py-1 text-sm"
+                  style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
+                />
+                {link.link_type !== "header" && (
+                  <input
+                    value={link.url}
+                    onChange={(e) => updateLink(link.id, "url", e.target.value)}
+                    className="w-full rounded border px-2 py-1 text-sm"
+                    style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
+                  />
+                )}
+                <button
+                  onClick={() => setEditing(null)}
+                  className="text-xs font-medium"
+                  style={{ color: "var(--accent)" }}
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="truncate text-sm font-medium">{link.title}</div>
+                {link.link_type !== "header" && (
+                  <div className="truncate text-[11px] font-mono" style={{ color: "var(--text3)" }}>
+                    {link.url}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Toggle */}
+          <label className="relative inline-block h-[22px] w-[38px]">
+            <input
+              type="checkbox"
+              checked={link.enabled}
+              onChange={() => toggleLink(link.id)}
+              className="peer sr-only"
+            />
+            <span
+              className="absolute inset-0 cursor-pointer rounded-full border transition-colors peer-checked:border-[var(--accent)] peer-checked:bg-[var(--accent)]"
+              style={{ background: "var(--bg)", borderColor: "var(--border)" }}
+            />
+            <span className="absolute bottom-[2px] left-[2px] h-4 w-4 rounded-full transition-transform peer-checked:translate-x-4 peer-checked:bg-white" style={{ background: "var(--text3)" }} />
+          </label>
+
+          {/* Edit */}
+          <button
+            onClick={() => setEditing(editing === link.id ? null : link.id)}
+            className="rounded-lg border px-2.5 py-1.5 text-xs"
+            style={{ borderColor: "var(--border)", color: "var(--text2)" }}
+          >
+            ✏️
+          </button>
+
+          {/* Delete */}
+          <button
+            onClick={() => deleteLink(link.id)}
+            className="rounded-lg border px-2.5 py-1.5 text-xs"
+            style={{ borderColor: "var(--border)", color: "var(--red)" }}
+          >
+            🗑️
+          </button>
+        </div>
+      ))}
+
+      {!adding && (
+        <button
+          onClick={() => setAdding(true)}
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-[10px] border-2 border-dashed py-3.5 text-[13px] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          style={{ borderColor: "var(--border)", color: "var(--text3)" }}
+        >
+          + Add New Link
+        </button>
+      )}
+    </>
+  );
+}

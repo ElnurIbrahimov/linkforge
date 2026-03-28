@@ -1,0 +1,48 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+export async function GET() {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("user_id", user.id)
+    .single();
+
+  if (!profile) {
+    return NextResponse.json({ error: "No profile" }, { status: 404 });
+  }
+
+  const { data: events } = await supabase
+    .from("analytics_events")
+    .select("*")
+    .eq("profile_id", profile.id)
+    .order("created_at", { ascending: false });
+
+  if (!events || events.length === 0) {
+    return new NextResponse("No data to export", { status: 200 });
+  }
+
+  const headers = Object.keys(events[0]);
+  const csv = [
+    headers.join(","),
+    ...events.map((row) =>
+      headers.map((h) => `"${String(row[h as keyof typeof row] ?? "").replace(/"/g, '""')}"`).join(",")
+    ),
+  ].join("\n");
+
+  return new NextResponse(csv, {
+    headers: {
+      "Content-Type": "text/csv",
+      "Content-Disposition": `attachment; filename=linkforge-analytics-${new Date().toISOString().split("T")[0]}.csv`,
+    },
+  });
+}

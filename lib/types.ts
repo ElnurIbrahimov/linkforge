@@ -1,0 +1,75 @@
+export interface Profile {
+  id: string;
+  user_id: string;
+  display_name: string;
+  bio: string | null;
+  avatar_url: string | null;
+  theme: string;
+  button_style: string;
+  custom_css: string | null;
+  font: string;
+  seo_title: string | null;
+  seo_description: string | null;
+  og_image_url: string | null;
+  ga_tracking_id: string | null;
+  fb_pixel_id: string | null;
+  show_branding: boolean;
+  collect_emails: boolean;
+  webhook_url: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Link {
+  id: string;
+  profile_id: string;
+  title: string;
+  url: string;
+  icon: string;
+  thumbnail_url: string | null;
+  link_type: string;
+  sort_order: number;
+  enabled: boolean;
+  created_at: string;
+}
+
+export interface SocialLink {
+  id: string;
+  profile_id: string;
+  platform: string;
+  url: string;
+  sort_order: number;
+}
+
+export interface AnalyticsEvent {
+  id: string;
+  profile_id: string;
+  link_id: string | null;
+  event_type: string;
+  referrer: string | null;
+  country: string | null;
+  city: string | null;
+  device_type: string | null;
+  browser: string | null;
+  created_at: string;
+}
+
+export interface CollectedEmail {
+  id: string;
+  profile_id: string;
+  email: string;
+  created_at: string;
+}
+
+export const SOCIAL_PLATFORMS = [
+  { id: "twitter", label: "X / Twitter", icon: "𝕏" },
+  { id: "instagram", label: "Instagram", icon: "📸" },
+  { id: "youtube", label: "YouTube", icon: "▶️" },
+  { id: "linkedin", label: "LinkedIn", icon: "💼" },
+  { id: "tiktok", label: "TikTok", icon: "🎵" },
+  { id: "github", label: "GitHub", icon: "🐙" },
+  { id: "discord", label: "Discord", icon: "💬" },
+  { id: "twitch", label: "Twitch", icon: "🟣" },
+  { id: "spotify", label: "Spotify", icon: "🎧" },
+  { id: "email", label: "Email", icon: "📧" },
+] as const;
