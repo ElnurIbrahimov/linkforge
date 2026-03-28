@@ -2,13 +2,26 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDeviceType, getBrowser } from "@/lib/analytics";
 
-// Simple in-memory rate limiter: 60 requests per minute per IP
+// In-memory rate limiter with eviction
+// Note: On serverless platforms, this resets per cold start.
+// For production scale, replace with @upstash/ratelimit + Redis.
 const rateMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_LIMIT = 60;
-const RATE_WINDOW = 60_000; // 1 minute
+const RATE_WINDOW = 60_000;
+let lastEviction = Date.now();
+const EVICTION_INTERVAL = 300_000; // 5 minutes
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
+
+  // Periodic eviction of stale entries
+  if (now - lastEviction > EVICTION_INTERVAL) {
+    for (const [key, entry] of rateMap) {
+      if (now > entry.resetAt) rateMap.delete(key);
+    }
+    lastEviction = now;
+  }
+
   const entry = rateMap.get(ip);
   if (!entry || now > entry.resetAt) {
     rateMap.set(ip, { count: 1, resetAt: now + RATE_WINDOW });

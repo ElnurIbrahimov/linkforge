@@ -35,14 +35,19 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
     if (!confirm("Are you sure? This will delete ALL your data permanently.")) return;
     if (!confirm("Really? This cannot be undone.")) return;
 
-    await supabase.from("analytics_events").delete().eq("profile_id", profile.id);
-    await supabase.from("collected_emails").delete().eq("profile_id", profile.id);
-    await supabase.from("social_links").delete().eq("profile_id", profile.id);
-    await supabase.from("links").delete().eq("profile_id", profile.id);
-    await supabase.from("profiles").delete().eq("id", profile.id);
-    await supabase.auth.signOut();
-    router.push("/setup");
-    router.refresh();
+    try {
+      const res = await fetch("/api/delete-account", { method: "POST" });
+      if (!res.ok) {
+        const data = await res.json();
+        alert(data.error || "Failed to delete account. Please try again.");
+        return;
+      }
+      await supabase.auth.signOut();
+      router.push("/setup");
+      router.refresh();
+    } catch {
+      alert("Failed to delete account. Please try again.");
+    }
   };
 
   return (
