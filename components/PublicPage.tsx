@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getTheme } from "@/lib/themes";
 import { SOCIAL_PLATFORMS } from "@/lib/types";
+import { sanitizeCSS, validateGAId, validateFBPixelId } from "@/lib/sanitize";
 import type { Profile, Link, SocialLink } from "@/lib/types";
 
 interface Props {
@@ -60,36 +61,43 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
 
   const isOutlineStyle = profile.button_style === "outline";
   const isAnimatedBg = ["glass", "aurora", "cyberpunk"].includes(profile.theme);
+  const safeAvatarUrl = profile.avatar_url && /^https?:\/\//.test(profile.avatar_url) ? profile.avatar_url : null;
 
   return (
     <>
-      {profile.ga_tracking_id && (
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
+      {(() => {
+        const validGA = validateGAId(profile.ga_tracking_id);
+        return validGA ? (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
               gtag('js', new Date());
-              gtag('config', '${profile.ga_tracking_id}');
+              gtag('config', '${validGA}');
             `,
-          }}
-        />
-      )}
-      {profile.fb_pixel_id && (
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
+            }}
+          />
+        ) : null;
+      })()}
+      {(() => {
+        const validFB = validateFBPixelId(profile.fb_pixel_id);
+        return validFB ? (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `
               !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
               n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
               n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
               t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
               document,'script','https://connect.facebook.net/en_US/fbevents.js');
-              fbq('init', '${profile.fb_pixel_id}');
+              fbq('init', '${validFB}');
               fbq('track', 'PageView');
             `,
-          }}
-        />
-      )}
+            }}
+          />
+        ) : null;
+      })()}
 
       <div
         className="flex min-h-screen flex-col items-center justify-start"
@@ -114,12 +122,12 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
             className="mx-auto mb-4 flex h-24 w-24 items-center justify-center overflow-hidden rounded-full text-3xl font-bold"
             style={{
               border: `3px solid ${theme.accent}`,
-              background: profile.avatar_url
-                ? `url(${profile.avatar_url}) center/cover`
+              background: safeAvatarUrl
+                ? `url(${safeAvatarUrl}) center/cover`
                 : `linear-gradient(135deg, ${theme.accent}, #ec4899)`,
             }}
           >
-            {!profile.avatar_url && profile.display_name.charAt(0).toUpperCase()}
+            {!safeAvatarUrl && profile.display_name.charAt(0).toUpperCase()}
           </div>
 
           {/* Name & Bio */}
@@ -292,7 +300,7 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
 
         {/* Custom CSS */}
         {profile.custom_css && (
-          <style dangerouslySetInnerHTML={{ __html: profile.custom_css }} />
+          <style dangerouslySetInnerHTML={{ __html: sanitizeCSS(profile.custom_css) }} />
         )}
         <style dangerouslySetInnerHTML={{ __html: `
           @keyframes pulse {
@@ -318,12 +326,21 @@ function EmailCollector({ theme }: { theme: ReturnType<typeof getTheme> }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
-    await fetch("/api/track", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ event_type: "email_collect", email }),
-    });
-    setSubmitted(true);
+    try {
+      const res = await fetch("/api/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event_type: "email_collect", email }),
+      });
+      if (res.ok) {
+        setSubmitted(true);
+      } else {
+        setEmail("");
+        // silently fail — don't show error to visitor
+      }
+    } catch {
+      // Network error — silently fail
+    }
   };
 
   if (submitted) {

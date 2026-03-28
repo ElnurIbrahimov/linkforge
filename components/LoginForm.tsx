@@ -30,6 +30,7 @@ export function LoginForm() {
 
     router.push("/admin");
     router.refresh();
+    setLoading(false);
   };
 
   return (

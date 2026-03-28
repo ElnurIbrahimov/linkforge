@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 
 interface Props {
@@ -21,7 +22,8 @@ export function MiniChart({ data, color, height = 50, showTooltip = false }: Pro
     };
   });
 
-  const gradientId = `gradient-${color.replace("#", "")}`;
+  const reactId = useId();
+  const gradientId = `gradient-${reactId}-${color.replace("#", "")}`;
 
   return (
     <ResponsiveContainer width="100%" height={height}>

@@ -84,7 +84,11 @@ export function SetupWizard() {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) {
+      setError("Not authenticated");
+      setLoading(false);
+      return;
+    }
 
     const { data: profile } = await supabase
       .from("profiles")
@@ -92,11 +96,15 @@ export function SetupWizard() {
       .eq("user_id", user.id)
       .single();
 
-    if (!profile) return;
+    if (!profile) {
+      setError("Profile not found");
+      setLoading(false);
+      return;
+    }
 
     const validLinks = links.filter((l) => l.title && l.url);
     if (validLinks.length > 0) {
-      await supabase.from("links").insert(
+      const { error: insertError } = await supabase.from("links").insert(
         validLinks.map((l, i) => ({
           profile_id: profile.id,
           title: l.title,
@@ -105,6 +113,11 @@ export function SetupWizard() {
           sort_order: i,
         }))
       );
+      if (insertError) {
+        setError(insertError.message);
+        setLoading(false);
+        return;
+      }
     }
 
     router.push("/admin");

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
 import { LinksManager } from "@/components/admin/LinksManager";
 
 export default async function LinksPage() {
@@ -8,10 +9,12 @@ export default async function LinksPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (!user) redirect("/login");
+
   const { data: profile } = await supabase
     .from("profiles")
     .select("id")
-    .eq("user_id", user!.id)
+    .eq("user_id", user.id)
     .single();
 
   if (!profile) return null;

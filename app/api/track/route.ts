@@ -21,6 +21,17 @@ function isRateLimited(ip: string): boolean {
 const VALID_EVENT_TYPES = ["page_view", "link_click", "email_collect"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function isValidWebhookUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+    // Block private IPs
+    const host = parsed.hostname;
+    if (host === "localhost" || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.") || host.startsWith("169.254.") || host === "::1" || host.endsWith(".internal")) return false;
+    return true;
+  } catch { return false; }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const forwarded = request.headers.get("x-forwarded-for");
@@ -57,14 +68,19 @@ export async function POST(request: NextRequest) {
     }
 
     // Handle email collection
-    if (event_type === "email_collect" && email && profile.collect_emails) {
+    if (event_type === "email_collect" && profile.collect_emails) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!email || !emailRegex.test(email)) {
+        return NextResponse.json({ error: "Invalid email" }, { status: 400 });
+      }
+
       await supabase.from("collected_emails").insert({
         profile_id: profile.id,
         email,
       });
 
       // Fire webhook if configured
-      if (profile.webhook_url) {
+      if (profile.webhook_url && isValidWebhookUrl(profile.webhook_url)) {
         fetch(profile.webhook_url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -111,7 +127,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Fire webhook for link clicks
-    if (event_type === "link_click" && profile.webhook_url) {
+    if (event_type === "link_click" && profile.webhook_url && isValidWebhookUrl(profile.webhook_url)) {
       fetch(profile.webhook_url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
+function csvSafe(val: string): string {
+  let s = String(val ?? "").replace(/"/g, '""');
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return `"${s}"`;
+}
+
 export async function GET() {
   const supabase = await createClient();
 
@@ -36,7 +42,7 @@ export async function GET() {
   const csv = [
     headers.join(","),
     ...events.map((row) =>
-      headers.map((h) => `"${String(row[h as keyof typeof row] ?? "").replace(/"/g, '""')}"`).join(",")
+      headers.map((h) => csvSafe(String(row[h as keyof typeof row] ?? ""))).join(",")
     ),
   ].join("\n");
 

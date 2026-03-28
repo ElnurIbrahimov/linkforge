@@ -210,9 +210,6 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
               onChange={(color) => {
                 setProfile({ ...profile, custom_accent: color });
               }}
-              onMouseUp={() => {
-                if (profile.custom_accent) save({ custom_accent: profile.custom_accent });
-              }}
               style={{ width: "100%", height: 120 }}
             />
             <div className="mt-2 flex gap-2">
@@ -223,6 +220,13 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
                 className="w-full rounded-lg border px-2 py-1.5 font-mono text-xs"
                 style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
               />
+              <button
+                onClick={() => save({ custom_accent: profile.custom_accent })}
+                className="rounded-lg px-3 py-1.5 text-xs font-medium text-white"
+                style={{ background: "var(--accent)" }}
+              >
+                Apply
+              </button>
               <button
                 onClick={() => save({ custom_accent: null })}
                 className="whitespace-nowrap rounded-lg border px-2 py-1.5 text-[10px]"
@@ -242,9 +246,6 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
               onChange={(color) => {
                 setProfile({ ...profile, custom_bg: color });
               }}
-              onMouseUp={() => {
-                if (profile.custom_bg) save({ custom_bg: profile.custom_bg });
-              }}
               style={{ width: "100%", height: 120 }}
             />
             <div className="mt-2 flex gap-2">
@@ -255,6 +256,13 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
                 className="w-full rounded-lg border px-2 py-1.5 font-mono text-xs"
                 style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
               />
+              <button
+                onClick={() => save({ custom_bg: profile.custom_bg })}
+                className="rounded-lg px-3 py-1.5 text-xs font-medium text-white"
+                style={{ background: "var(--accent)" }}
+              >
+                Apply
+              </button>
               <button
                 onClick={() => save({ custom_bg: null })}
                 className="whitespace-nowrap rounded-lg border px-2 py-1.5 text-[10px]"

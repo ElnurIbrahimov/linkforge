@@ -4,7 +4,10 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import type { Profile, CollectedEmail } from "@/lib/types";
+import { validateGAId, validateFBPixelId } from "@/lib/sanitize";
 import { QRCode } from "@/components/admin/QRCode";
+import { Toggle } from "@/components/ui/Toggle";
+import { Card } from "@/components/ui/Card";
 
 interface Props {
   profile: Profile;
@@ -85,7 +88,10 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
 
       {/* SEO */}
       <Card title="SEO & Meta">
-        <Field label="Page Title">
+        <div className="mb-4 last:mb-0">
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
+            Page Title
+          </label>
           <input
             value={profile.seo_title || ""}
             onChange={(e) => setProfile({ ...profile, seo_title: e.target.value })}
@@ -94,8 +100,11 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
             style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
             placeholder="Your Name — Creator"
           />
-        </Field>
-        <Field label="Meta Description">
+        </div>
+        <div className="mb-4 last:mb-0">
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
+            Meta Description
+          </label>
           <textarea
             value={profile.seo_description || ""}
             onChange={(e) => setProfile({ ...profile, seo_description: e.target.value })}
@@ -105,8 +114,11 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
             rows={2}
             placeholder="A short description of your page"
           />
-        </Field>
-        <Field label="OG Image">
+        </div>
+        <div className="mb-4 last:mb-0">
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
+            OG Image
+          </label>
           <label className="cursor-pointer rounded-lg border px-3.5 py-2 text-xs" style={{ borderColor: "var(--border)", color: "var(--text2)" }}>
             Upload OG Image
             <input
@@ -127,32 +139,47 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
           {profile.og_image_url && (
             <span className="ml-2 text-xs" style={{ color: "var(--green)" }}>✓ Uploaded</span>
           )}
-        </Field>
+        </div>
       </Card>
 
       {/* Integrations */}
       <Card title="Integrations">
-        <Field label="Google Analytics ID">
+        <div className="mb-4 last:mb-0">
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
+            Google Analytics ID
+          </label>
           <input
             value={profile.ga_tracking_id || ""}
             onChange={(e) => setProfile({ ...profile, ga_tracking_id: e.target.value })}
-            onBlur={() => save({ ga_tracking_id: profile.ga_tracking_id })}
+            onBlur={() => {
+              const valid = validateGAId(profile.ga_tracking_id);
+              save({ ga_tracking_id: valid });
+            }}
             className="w-full rounded-lg border px-3 py-2.5 text-sm"
             style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
             placeholder="G-XXXXXXXXXX"
           />
-        </Field>
-        <Field label="Facebook Pixel ID">
+        </div>
+        <div className="mb-4 last:mb-0">
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
+            Facebook Pixel ID
+          </label>
           <input
             value={profile.fb_pixel_id || ""}
             onChange={(e) => setProfile({ ...profile, fb_pixel_id: e.target.value })}
-            onBlur={() => save({ fb_pixel_id: profile.fb_pixel_id })}
+            onBlur={() => {
+              const valid = validateFBPixelId(profile.fb_pixel_id);
+              save({ fb_pixel_id: valid });
+            }}
             className="w-full rounded-lg border px-3 py-2.5 text-sm"
             style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
             placeholder="123456789"
           />
-        </Field>
-        <Field label="Webhook URL">
+        </div>
+        <div className="mb-4 last:mb-0">
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
+            Webhook URL
+          </label>
           <input
             value={profile.webhook_url || ""}
             onChange={(e) => setProfile({ ...profile, webhook_url: e.target.value })}
@@ -161,7 +188,7 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
             style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
             placeholder="https://hooks.zapier.com/..."
           />
-        </Field>
+        </div>
       </Card>
 
       {/* Toggles */}
@@ -217,13 +244,7 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
       </Card>
 
       {/* Danger */}
-      <div
-        className="mb-4 rounded-xl border p-5"
-        style={{ background: "var(--bg2)", borderColor: "rgba(248,113,113,0.3)" }}
-      >
-        <h3 className="mb-3.5 text-[15px] font-semibold" style={{ color: "var(--red)" }}>
-          Danger Zone
-        </h3>
+      <Card title="Danger Zone" danger>
         <p className="mb-3 text-[13px]" style={{ color: "var(--text3)" }}>
           Delete your account and all associated data. This action is irreversible.
         </p>
@@ -234,45 +255,8 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
         >
           Delete Account
         </button>
-      </div>
+      </Card>
     </>
   );
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
-      <h3 className="mb-3.5 text-[15px] font-semibold">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-4 last:mb-0">
-      <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="relative inline-block h-[22px] w-[38px]">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="peer sr-only"
-      />
-      <span
-        className="absolute inset-0 cursor-pointer rounded-full border transition-colors peer-checked:border-[var(--accent)] peer-checked:bg-[var(--accent)]"
-        style={{ background: "var(--bg)", borderColor: "var(--border)" }}
-      />
-      <span className="absolute bottom-[2px] left-[2px] h-4 w-4 rounded-full transition-transform peer-checked:translate-x-4 peer-checked:bg-white" style={{ background: "var(--text3)" }} />
-    </label>
-  );
-}

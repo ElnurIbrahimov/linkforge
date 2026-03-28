@@ -16,6 +16,8 @@ CREATE TABLE profiles (
   og_image_url TEXT,
   ga_tracking_id TEXT,
   fb_pixel_id TEXT,
+  custom_accent TEXT,
+  custom_bg TEXT,
   show_branding BOOLEAN DEFAULT true,
   collect_emails BOOLEAN DEFAULT false,
   webhook_url TEXT,
@@ -130,3 +132,17 @@ CREATE POLICY "Users can delete their own collected emails" ON collected_emails
 
 -- Enforce single user
 ALTER TABLE profiles ADD CONSTRAINT profiles_user_id_unique UNIQUE (user_id);
+
+-- Auto-update updated_at
+CREATE OR REPLACE FUNCTION update_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER profiles_updated_at
+  BEFORE UPDATE ON profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION update_updated_at();

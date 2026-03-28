@@ -24,12 +24,19 @@ export function LinksManager({ profileId, initialLinks }: Props) {
   const supabase = createClient();
 
   const saveOrder = async (updatedLinks: Link[]) => {
+    const prev = links;
     const ordered = updatedLinks.map((l, i) => ({ ...l, sort_order: i }));
     setLinks(ordered);
-    for (const link of ordered) {
-      await supabase.from("links").update({ sort_order: link.sort_order }).eq("id", link.id);
+    try {
+      await Promise.all(
+        ordered.map((l) =>
+          supabase.from("links").update({ sort_order: l.sort_order }).eq("id", l.id)
+        )
+      );
+      router.refresh();
+    } catch {
+      setLinks(prev);
     }
-    router.refresh();
   };
 
   const handleDragStart = (index: number) => {
@@ -92,8 +99,11 @@ export function LinksManager({ profileId, initialLinks }: Props) {
     router.refresh();
   };
 
-  const updateLink = async (id: string, field: string, value: string) => {
+  const setLinkField = (id: string, field: string, value: string) => {
     setLinks(links.map((l) => (l.id === id ? { ...l, [field]: value } : l)));
+  };
+
+  const persistLink = async (id: string, field: string, value: string) => {
     await supabase
       .from("links")
       .update({ [field]: value })
@@ -201,14 +211,16 @@ export function LinksManager({ profileId, initialLinks }: Props) {
               <div className="space-y-1.5">
                 <input
                   value={link.title}
-                  onChange={(e) => updateLink(link.id, "title", e.target.value)}
+                  onChange={(e) => setLinkField(link.id, "title", e.target.value)}
+                  onBlur={(e) => persistLink(link.id, "title", e.target.value)}
                   className="w-full rounded border px-2 py-1 text-sm"
                   style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
                 />
                 {link.link_type !== "header" && (
                   <input
                     value={link.url}
-                    onChange={(e) => updateLink(link.id, "url", e.target.value)}
+                    onChange={(e) => setLinkField(link.id, "url", e.target.value)}
+                    onBlur={(e) => persistLink(link.id, "url", e.target.value)}
                     className="w-full rounded border px-2 py-1 text-sm"
                     style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
                   />
@@ -231,7 +243,8 @@ export function LinksManager({ profileId, initialLinks }: Props) {
                           .upload(path, file, { upsert: true });
                         if (!error) {
                           const { data: urlData } = supabase.storage.from("avatars").getPublicUrl(path);
-                          updateLink(link.id, "thumbnail_url", urlData.publicUrl);
+                          setLinkField(link.id, "thumbnail_url", urlData.publicUrl);
+                          persistLink(link.id, "thumbnail_url", urlData.publicUrl);
                         }
                       }}
                     />
@@ -251,7 +264,8 @@ export function LinksManager({ profileId, initialLinks }: Props) {
                       value={link.starts_at ? new Date(link.starts_at).toISOString().slice(0, 16) : ""}
                       onChange={(e) => {
                         const val = e.target.value ? new Date(e.target.value).toISOString() : null;
-                        updateLink(link.id, "starts_at", val || "");
+                        setLinkField(link.id, "starts_at", val || "");
+                        persistLink(link.id, "starts_at", val || "");
                       }}
                       className="w-full rounded border px-2 py-1 text-xs"
                       style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
@@ -264,7 +278,8 @@ export function LinksManager({ profileId, initialLinks }: Props) {
                       value={link.expires_at ? new Date(link.expires_at).toISOString().slice(0, 16) : ""}
                       onChange={(e) => {
                         const val = e.target.value ? new Date(e.target.value).toISOString() : null;
-                        updateLink(link.id, "expires_at", val || "");
+                        setLinkField(link.id, "expires_at", val || "");
+                        persistLink(link.id, "expires_at", val || "");
                       }}
                       className="w-full rounded border px-2 py-1 text-xs"
                       style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}

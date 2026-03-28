@@ -11,8 +11,15 @@ interface Props {
 }
 
 export function DashboardContent({ events, prevEvents, links }: Props) {
-  const views = events.filter((e) => e.event_type === "page_view");
-  const clicks = events.filter((e) => e.event_type === "link_click");
+  const [range, setRange] = useState<14 | 30>(14);
+
+  const rangeDate = new Date();
+  rangeDate.setDate(rangeDate.getDate() - range);
+  const rangeIso = rangeDate.toISOString();
+  const rangedEvents = events.filter(e => e.created_at >= rangeIso);
+
+  const views = rangedEvents.filter((e) => e.event_type === "page_view");
+  const clicks = rangedEvents.filter((e) => e.event_type === "link_click");
   const prevViews = prevEvents.filter((e) => e.event_type === "page_view").length;
   const prevClicks = prevEvents.filter((e) => e.event_type === "link_click").length;
 
@@ -22,8 +29,6 @@ export function DashboardContent({ events, prevEvents, links }: Props) {
   const viewChange = prevViews > 0 ? (((views.length - prevViews) / prevViews) * 100).toFixed(0) : null;
   const clickChange = prevClicks > 0 ? (((clicks.length - prevClicks) / prevClicks) * 100).toFixed(0) : null;
   const ctrChange = prevCtr > 0 ? (parseFloat(ctr) - prevCtr).toFixed(1) : null;
-
-  const [range, setRange] = useState<14 | 30>(14);
 
   // Daily data for chart
   const dailyData: number[] = [];

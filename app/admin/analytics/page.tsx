@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
 import { AnalyticsDashboard } from "@/components/admin/AnalyticsDashboard";
 
 export default async function AnalyticsPage() {
@@ -8,10 +9,12 @@ export default async function AnalyticsPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (!user) redirect("/login");
+
   const { data: profile } = await supabase
     .from("profiles")
     .select("id")
-    .eq("user_id", user!.id)
+    .eq("user_id", user.id)
     .single();
 
   if (!profile) return null;

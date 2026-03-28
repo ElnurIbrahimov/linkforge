@@ -27,15 +27,19 @@ export function SocialsManager({ profileId, initialSocialLinks }: Props) {
     SOCIAL_PLATFORMS.find((p) => p.id === id);
 
   const saveOrder = async (updatedSocials: SocialLink[]) => {
+    const prev = socials;
     const ordered = updatedSocials.map((s, i) => ({ ...s, sort_order: i }));
     setSocials(ordered);
-    for (const social of ordered) {
-      await supabase
-        .from("social_links")
-        .update({ sort_order: social.sort_order })
-        .eq("id", social.id);
+    try {
+      await Promise.all(
+        ordered.map((s) =>
+          supabase.from("social_links").update({ sort_order: s.sort_order }).eq("id", s.id)
+        )
+      );
+      router.refresh();
+    } catch {
+      setSocials(prev);
     }
-    router.refresh();
   };
 
   const handleDragStart = (index: number) => {

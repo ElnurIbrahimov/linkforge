@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { validateLinkUrl } from "@/lib/sanitize";
 
 export async function POST(request: NextRequest) {
   try {
@@ -25,6 +26,7 @@ export async function POST(request: NextRequest) {
     }
 
     const html = await res.text();
+    const safeHtml = html.slice(0, 500_000);
 
     // Parse links from the HTML
     // Linktree renders links in anchor tags with data-testid="LinkButton" or similar
@@ -32,14 +34,14 @@ export async function POST(request: NextRequest) {
     const links: { title: string; url: string }[] = [];
 
     // Method 1: Look for JSON-LD or __NEXT_DATA__ script
-    const nextDataMatch = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    const nextDataMatch = safeHtml.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
     if (nextDataMatch) {
       try {
         const data = JSON.parse(nextDataMatch[1]);
         const account = data?.props?.pageProps?.account;
         if (account?.links) {
           for (const link of account.links) {
-            if (link.url && link.title) {
+            if (link.url && validateLinkUrl(link.url) && link.title) {
               links.push({ title: link.title, url: link.url });
             }
           }
@@ -54,11 +56,11 @@ export async function POST(request: NextRequest) {
       // Look for anchors that look like link-in-bio links
       const anchorRegex = /<a[^>]*href="(https?:\/\/[^"]+)"[^>]*>[\s\S]*?<p[^>]*>([^<]+)<\/p>/gi;
       let match;
-      while ((match = anchorRegex.exec(html)) !== null) {
+      while ((match = anchorRegex.exec(safeHtml)) !== null) {
         const linkUrl = match[1];
         const title = match[2].trim();
         // Skip internal Linktree links
-        if (!linkUrl.includes("linktr.ee") && !linkUrl.includes("linktree.com") && title) {
+        if (!linkUrl.includes("linktr.ee") && !linkUrl.includes("linktree.com") && linkUrl && validateLinkUrl(linkUrl) && title) {
           links.push({ title, url: linkUrl });
         }
       }
@@ -68,11 +70,11 @@ export async function POST(request: NextRequest) {
     if (links.length === 0) {
       const simpleAnchorRegex = /<a[^>]*href="(https?:\/\/(?!linktr\.ee|linktree\.com)[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
       let match;
-      while ((match = simpleAnchorRegex.exec(html)) !== null) {
+      while ((match = simpleAnchorRegex.exec(safeHtml)) !== null) {
         const linkUrl = match[1];
         // Extract text content (strip HTML tags)
         const title = match[2].replace(/<[^>]*>/g, "").trim();
-        if (title && title.length > 1 && title.length < 200) {
+        if (linkUrl && validateLinkUrl(linkUrl) && title && title.length > 1 && title.length < 200) {
           links.push({ title, url: linkUrl });
         }
       }
@@ -81,9 +83,9 @@ export async function POST(request: NextRequest) {
     // Also try to extract the profile name and bio
     let profileName = null;
     let profileBio = null;
-    const nameMatch = html.match(/<h1[^>]*>([^<]+)<\/h1>/) || html.match(/"name"\s*:\s*"([^"]+)"/);
+    const nameMatch = safeHtml.match(/<h1[^>]*>([^<]+)<\/h1>/) || safeHtml.match(/"name"\s*:\s*"([^"]+)"/);
     if (nameMatch) profileName = nameMatch[1].trim();
-    const bioMatch = html.match(/<h2[^>]*>([^<]+)<\/h2>/) || html.match(/"description"\s*:\s*"([^"]+)"/);
+    const bioMatch = safeHtml.match(/<h2[^>]*>([^<]+)<\/h2>/) || safeHtml.match(/"description"\s*:\s*"([^"]+)"/);
     if (bioMatch) profileBio = bioMatch[1].trim();
 
     return NextResponse.json({
