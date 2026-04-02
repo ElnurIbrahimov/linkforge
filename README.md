@@ -1,53 +1,51 @@
 # LinkForge — Self-Hosted Link-in-Bio Platform
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyour-username%2Flinkforge&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY&envDescription=Supabase%20credentials%20from%20your%20project%20dashboard&project-name=linkforge&repository-name=linkforge)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyour-username%2Flinkforge&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY&envDescription=Get%20these%20from%20your%20Supabase%20project%20Settings%20%3E%20API&envLink=https%3A%2F%2Fsupabase.com%2Fdashboard&project-name=linkforge&repository-name=linkforge&integration-ids=oac_VqOgBHqhEoFTPzGkPd7L0iH6)
 
-The open-source Linktree alternative you actually own.
+The open-source Linktree alternative you actually own. One price, forever.
+
+## Setup (3 minutes)
+
+### 1. Deploy to Vercel
+
+Click the button above. It will:
+- Clone this repo to your GitHub
+- Create a Vercel project
+- Prompt you to connect Supabase (auto-provisions a free project)
+
+### 2. Get your Supabase keys
+
+After Supabase connects, go to your [Supabase Dashboard](https://supabase.com/dashboard) > **Settings > API** and copy:
+- `NEXT_PUBLIC_SUPABASE_URL` (Project URL)
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (anon / public key)
+- `SUPABASE_SERVICE_ROLE_KEY` (service_role key)
+
+Paste these into the Vercel deploy form when prompted.
+
+### 3. Visit your site
+
+Open your deployed URL. LinkForge will detect that the database needs setup and **walk you through it** — just copy one SQL snippet into the Supabase SQL Editor and click Run.
+
+Then create your account and you're live.
 
 ## Features
 
-- 6 beautiful themes + custom CSS
-- Built-in analytics (no external services)
+- 10 beautiful themes + custom CSS + custom colors
+- Built-in privacy-first analytics (no cookies, GDPR compliant)
 - Custom domain support
-- Self-hosted — you own your data
+- Self-hosted — you own your data forever
 - Email collection from visitors
-- SEO optimized with OG image support
+- SEO optimized with dynamic OG images
 - Mobile-first responsive design
+- Drag-and-drop link ordering
+- Link scheduling (start/expire dates)
+- YouTube & Spotify embeds
+- Social media icon row
 - Webhook integrations
-- Unlimited links, forever
 - Google Analytics & Facebook Pixel support
-
-## Quick Start (5 minutes)
-
-### 1. Create a Supabase project
-
-Go to [supabase.com](https://supabase.com) and create a free project.
-
-### 2. Run the database migration
-
-In your Supabase Dashboard, go to **SQL Editor** and paste the contents of `supabase/migrations/001_initial.sql`, then click **Run**.
-
-Also create a storage bucket called `avatars` (set it to public):
-- Go to **Storage** > **New Bucket** > Name it `avatars` > Check "Public bucket" > Create
-
-### 3. Deploy to Vercel
-
-Click the button below and fill in your Supabase environment variables:
-
-- `NEXT_PUBLIC_SUPABASE_URL` — Your Supabase project URL
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Your Supabase anon/public key
-- `SUPABASE_SERVICE_ROLE_KEY` — Your Supabase service role key (keep secret!)
-
-You can find all three in your Supabase Dashboard under **Settings > API**.
-
-### 4. Complete Setup
-
-Visit your deployed site. You'll be guided through a setup wizard to:
-1. Create your admin account
-2. Set up your profile
-3. Add your first links
-
-That's it! Your link-in-bio page is live.
+- QR code generator
+- Linktree importer
+- CSV export for analytics & emails
 
 ## Custom Domain
 
@@ -58,22 +56,16 @@ In your Vercel dashboard:
 
 ## Tech Stack
 
-Next.js 16 · Supabase · Tailwind CSS · TypeScript
+Next.js 16 · Supabase · Tailwind CSS 4 · TypeScript
 
 ## Development
 
 ```bash
-# Clone the repo
 git clone <your-repo-url>
 cd linkforge
-
-# Install dependencies
 npm install
-
-# Copy env file and fill in your Supabase credentials
 cp .env.example .env.local
-
-# Run development server
+# Fill in your Supabase credentials
 npm run dev
 ```
 
