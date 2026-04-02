@@ -1,79 +1,50 @@
 "use client";
 
-import type { AnalyticsEvent } from "@/lib/types";
 import { MiniChart } from "@/components/admin/MiniChart";
 
 interface Props {
-  events: AnalyticsEvent[];
-  links: { id: string; title: string; icon: string }[];
+  viewCount: number;
+  clickCount: number;
+  uniqueVisitors: number;
+  dailyData: number[];
+  topCountries: { name: string; count: number; pct: number }[];
+  devices: { desktop: number; mobile: number; tablet: number };
+  clicksByLink: { id: string; title: string; icon: string; clicks: number }[];
+  topReferrers: [string, number][];
 }
 
-export function AnalyticsDashboard({ events, links }: Props) {
-  const views = events.filter((e) => e.event_type === "page_view");
-  const clicks = events.filter((e) => e.event_type === "link_click");
-
-  // Unique visitors (approximate by counting unique days+device combos)
-  const uniqueVisitors = new Set(
-    views.map((e) => `${e.created_at.split("T")[0]}-${e.device_type}-${e.browser}`)
-  ).size;
-
-  // Daily chart (14 days)
-  const dailyData: number[] = [];
-  for (let i = 13; i >= 0; i--) {
-    const date = new Date();
-    date.setDate(date.getDate() - i);
-    const dayStr = date.toISOString().split("T")[0];
-    dailyData.push(views.filter((e) => e.created_at.startsWith(dayStr)).length);
-  }
-
-  // Top countries
-  const countryCounts = new Map<string, number>();
-  views.forEach((e) => {
-    if (e.country) {
-      countryCounts.set(e.country, (countryCounts.get(e.country) || 0) + 1);
-    }
-  });
-  const topCountries = [...countryCounts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6)
-    .map(([name, count]) => ({
-      name,
-      count,
-      pct: views.length > 0 ? Math.round((count / views.length) * 100) : 0,
-    }));
-
-  // Devices
-  const devices = { desktop: 0, mobile: 0, tablet: 0 };
-  views.forEach((e) => {
-    const d = e.device_type as keyof typeof devices;
-    if (d in devices) devices[d]++;
-  });
+export function AnalyticsDashboard({
+  viewCount,
+  clickCount,
+  uniqueVisitors,
+  dailyData,
+  topCountries,
+  devices,
+  clicksByLink,
+  topReferrers,
+}: Props) {
   const totalDevices = devices.desktop + devices.mobile + devices.tablet || 1;
+  const topCountry = topCountries[0] ?? null;
+  const topReferrer = topReferrers[0] ?? null;
+  const topLink = clicksByLink[0] ?? null;
 
-  // Per-link clicks
-  const linkClicks = new Map<string, number>();
-  clicks.forEach((e) => {
-    if (e.link_id) linkClicks.set(e.link_id, (linkClicks.get(e.link_id) || 0) + 1);
-  });
-  const clicksByLink = links
-    .map((l) => ({ ...l, clicks: linkClicks.get(l.id) || 0 }))
-    .sort((a, b) => b.clicks - a.clicks);
-
-  // Referrers
-  const referrerCounts = new Map<string, number>();
-  views.forEach((e) => {
-    if (e.referrer) {
-      try {
-        const host = new URL(e.referrer).hostname;
-        referrerCounts.set(host, (referrerCounts.get(host) || 0) + 1);
-      } catch {
-        referrerCounts.set(e.referrer, (referrerCounts.get(e.referrer) || 0) + 1);
-      }
-    }
-  });
-  const topReferrers = [...referrerCounts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5);
+  if (viewCount === 0 && clickCount === 0) {
+    return (
+      <>
+        <h1 className="mb-1 text-2xl font-bold tracking-tight">Analytics</h1>
+        <p className="mb-6 text-[13px]" style={{ color: "var(--text3)" }}>
+          Understand your audience and optimize your links
+        </p>
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed py-20 text-center" style={{ borderColor: "var(--border)" }}>
+          <div className="mb-3 text-4xl">📊</div>
+          <h3 className="mb-1 text-lg font-bold">No analytics data yet</h3>
+          <p className="text-sm" style={{ color: "var(--text3)" }}>
+            Data will appear here once visitors start viewing your page
+          </p>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -84,20 +55,49 @@ export function AnalyticsDashboard({ events, links }: Props) {
 
       {/* Stats */}
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard label="Page Views" value={views.length.toLocaleString()} />
-        <StatCard label="Link Clicks" value={clicks.length.toLocaleString()} />
+        <StatCard label="Page Views" value={viewCount.toLocaleString()} />
+        <StatCard label="Link Clicks" value={clickCount.toLocaleString()} />
         <StatCard label="Unique Visitors" value={uniqueVisitors.toLocaleString()} />
       </div>
 
+      <div className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-3">
+        <InsightCard
+          label="Top Country"
+          value={topCountry ? topCountry.name : "No location data"}
+          detail={topCountry ? `${topCountry.pct}% of your recent page views.` : "Country summaries appear once geo headers are available."}
+        />
+        <InsightCard
+          label="Best Referrer"
+          value={topReferrer ? topReferrer[0] : "Direct / unknown"}
+          detail={topReferrer ? `${topReferrer[1]} recent visits.` : "Referrer insights appear after external traffic starts arriving."}
+        />
+        <InsightCard
+          label="Most Clicked Link"
+          value={topLink ? `${topLink.icon} ${topLink.title}` : "No click leader yet"}
+          detail={topLink ? `${topLink.clicks.toLocaleString()} clicks across the current analytics window.` : "Link performance appears after visitors start clicking."}
+        />
+      </div>
+
       {/* Traffic chart */}
-      <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
-        <h3 className="mb-3.5 text-[15px] font-semibold">Traffic (Last 14 Days)</h3>
+      <div className="group relative mb-4 overflow-hidden rounded-2xl border p-5 transition-all hover:border-[var(--accent)]/40" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+        <div className="absolute right-0 top-0 h-28 w-28 bg-[var(--accent)]/5 blur-[60px]" />
+        <div className="relative z-10 flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-[15px] font-semibold">Traffic (Last 14 Days)</h3>
+            <p className="mt-1 text-[11px]" style={{ color: "var(--text3)" }}>
+              Daily page view momentum across the current chart window.
+            </p>
+          </div>
+          <div className="rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em]" style={{ background: "var(--accent)", color: "white" }}>
+            Live
+          </div>
+        </div>
         <MiniChart data={dailyData} color="#a78bfa" height={70} showTooltip />
       </div>
 
       {/* Grid: Countries + Devices */}
       <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-[1.5fr_1fr]">
-        <div className="rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+        <div className="rounded-2xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
           <h3 className="mb-3.5 text-[15px] font-semibold">Top Countries</h3>
           {topCountries.length === 0 ? (
             <p className="text-sm" style={{ color: "var(--text3)" }}>No data yet</p>
@@ -120,7 +120,7 @@ export function AnalyticsDashboard({ events, links }: Props) {
           )}
         </div>
 
-        <div className="rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+        <div className="rounded-2xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
           <h3 className="mb-3.5 text-[15px] font-semibold">Devices</h3>
           {(["desktop", "mobile", "tablet"] as const).map((device) => (
             <div key={device} className="mb-2.5 flex items-center gap-2.5">
@@ -146,7 +146,7 @@ export function AnalyticsDashboard({ events, links }: Props) {
       </div>
 
       {/* Click details per link */}
-      <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+      <div className="mb-4 rounded-2xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Clicks Per Link</h3>
         {clicksByLink.length === 0 ? (
           <p className="text-sm" style={{ color: "var(--text3)" }}>No click data yet</p>
@@ -170,7 +170,7 @@ export function AnalyticsDashboard({ events, links }: Props) {
       </div>
 
       {/* Top Referrers */}
-      <div className="rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+      <div className="rounded-2xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Top Referrers</h3>
         {topReferrers.length === 0 ? (
           <p className="text-sm" style={{ color: "var(--text3)" }}>No referrer data yet</p>
@@ -193,9 +193,33 @@ export function AnalyticsDashboard({ events, links }: Props) {
   );
 }
 
+function InsightCard({
+  label,
+  value,
+  detail,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+}) {
+  return (
+    <div className="relative overflow-hidden rounded-2xl border p-[18px]" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+      <div className="absolute -right-6 -top-6 h-16 w-16 rounded-full bg-[var(--accent)]/10 blur-2xl" />
+      <div className="text-[11px] uppercase tracking-[0.8px]" style={{ color: "var(--text3)" }}>
+        {label}
+      </div>
+      <div className="mt-1 text-[20px] font-bold tracking-tight">{value}</div>
+      <div className="mt-2 text-[12px] leading-relaxed" style={{ color: "var(--text3)" }}>
+        {detail}
+      </div>
+    </div>
+  );
+}
+
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border p-[18px]" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+    <div className="relative overflow-hidden rounded-2xl border p-[18px] transition-all hover:border-[var(--accent)]/35" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+      <div className="absolute -right-5 -top-5 h-16 w-16 rounded-full bg-[var(--accent)]/10 blur-2xl" />
       <div className="text-[11px] uppercase tracking-[0.8px]" style={{ color: "var(--text3)" }}>
         {label}
       </div>

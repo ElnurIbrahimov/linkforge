@@ -34,8 +34,12 @@ export function LoginForm() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center" style={{ background: "var(--bg)" }}>
-      <div className="w-full max-w-sm px-6">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden" style={{ background: "var(--bg)" }}>
+      {/* Background glow */}
+      <div className="pointer-events-none fixed inset-0">
+        <div className="absolute left-1/2 top-1/3 -translate-x-1/2 h-[400px] w-[400px] rounded-full bg-white/[0.015] blur-[100px]" />
+      </div>
+      <div className="relative z-10 w-full max-w-sm px-6">
         {/* Brand */}
         <div className="mb-8 text-center">
           <div
@@ -103,6 +107,13 @@ export function LoginForm() {
             {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
+        <a
+          href="/"
+          className="mt-6 block text-center text-xs transition-colors"
+          style={{ color: "var(--text3)" }}
+        >
+          ← Back to page
+        </a>
       </div>
     </div>
   );

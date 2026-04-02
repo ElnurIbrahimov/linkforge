@@ -165,6 +165,24 @@ export function SocialsManager({ profileId, initialSocialLinks }: Props) {
         </div>
       )}
 
+      {/* Empty state */}
+      {socials.length === 0 && !adding && (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed py-16 text-center" style={{ borderColor: "var(--border)" }}>
+          <div className="mb-3 text-4xl">🌐</div>
+          <h3 className="mb-1 text-lg font-bold">No social links yet</h3>
+          <p className="mb-4 text-sm" style={{ color: "var(--text3)" }}>
+            Add your social media profiles
+          </p>
+          <button
+            onClick={() => setAdding(true)}
+            className="rounded-lg px-5 py-2.5 text-sm font-semibold text-white"
+            style={{ background: "linear-gradient(135deg, var(--accent), #ec4899)" }}
+          >
+            + Add Social Link
+          </button>
+        </div>
+      )}
+
       {/* Social links list */}
       {socials.map((social, index) => {
         const platform = getPlatform(social.platform);

@@ -61,7 +61,11 @@ export function LinktreeImporter() {
 
     // Get profile
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) {
+      setError("Not authenticated. Please log in again.");
+      setSaving(false);
+      return;
+    }
 
     const { data: profile } = await supabase
       .from("profiles")
@@ -69,7 +73,11 @@ export function LinktreeImporter() {
       .eq("user_id", user.id)
       .single();
 
-    if (!profile) return;
+    if (!profile) {
+      setError("Profile not found.");
+      setSaving(false);
+      return;
+    }
 
     // Get current max sort_order
     const { data: existingLinks } = await supabase

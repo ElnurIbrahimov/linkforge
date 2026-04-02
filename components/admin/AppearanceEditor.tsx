@@ -3,16 +3,21 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
+import { getFontStack } from "@/lib/fonts";
 import { THEMES, getTheme } from "@/lib/themes";
 import { HexColorPicker } from "react-colorful";
-import type { Profile } from "@/lib/types";
+import { PhonePreview } from "@/components/PhonePreview";
+import type { Link, Profile, SocialLink } from "@/lib/types";
 import { FONT_OPTIONS } from "@/lib/types";
+import { ALLOWED_IMAGE_EXTENSIONS, MAX_UPLOAD_SIZE } from "@/lib/constants";
 
 interface Props {
   profile: Profile;
+  links: Link[];
+  socialLinks: SocialLink[];
 }
 
-export function AppearanceEditor({ profile: initialProfile }: Props) {
+export function AppearanceEditor({ profile: initialProfile, links, socialLinks }: Props) {
   const [profile, setProfile] = useState(initialProfile);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -31,51 +36,56 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
   };
 
   return (
-    <>
-      <div className="mb-5 flex items-center justify-between">
-        <div>
-          <h1 className="mb-1 text-2xl font-bold tracking-tight">Appearance</h1>
-          <p className="text-[13px]" style={{ color: "var(--text3)" }}>
-            Customize your page theme and style
-          </p>
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div>
+        <div className="mb-5 flex items-center justify-between">
+          <div>
+            <h1 className="mb-1 text-2xl font-bold tracking-tight">Appearance</h1>
+            <p className="text-[13px]" style={{ color: "var(--text3)" }}>
+              Customize your page theme and style
+            </p>
+          </div>
+          {saving ? (
+            <span className="text-sm font-medium" style={{ color: "var(--text3)" }}>
+              Saving...
+            </span>
+          ) : saved ? (
+            <span className="text-sm font-medium" style={{ color: "var(--green)" }}>
+              ✓ Saved
+            </span>
+          ) : null}
         </div>
-        {saved && (
-          <span className="text-sm font-medium" style={{ color: "var(--green)" }}>
-            ✓ Saved
-          </span>
-        )}
-      </div>
 
-      {/* Theme Selector */}
-      <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
-        <h3 className="mb-3.5 text-[15px] font-semibold">Theme</h3>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {THEMES.map((t) => (
-            <div
-              key={t.id}
-              onClick={() => save({ theme: t.id })}
-              className="cursor-pointer overflow-hidden rounded-xl border-2 transition-all hover:-translate-y-0.5"
-              style={{
-                borderColor: profile.theme === t.id ? "var(--accent)" : "transparent",
-                boxShadow: profile.theme === t.id ? "0 0 0 2px rgba(167,139,250,0.3)" : "none",
-              }}
-            >
-              <div className="flex h-20 items-center justify-center" style={{ background: t.bg }}>
-                <div
-                  className="h-6 w-6 rounded-full border-2"
-                  style={{ background: t.accent, borderColor: "rgba(255,255,255,0.3)" }}
-                />
+        {/* Theme Selector */}
+        <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+          <h3 className="mb-3.5 text-[15px] font-semibold">Theme</h3>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {THEMES.map((t) => (
+              <div
+                key={t.id}
+                onClick={() => save({ theme: t.id })}
+                className="cursor-pointer overflow-hidden rounded-xl border-2 transition-all hover:-translate-y-0.5"
+                style={{
+                  borderColor: profile.theme === t.id ? "var(--accent)" : "transparent",
+                  boxShadow: profile.theme === t.id ? "0 0 0 2px rgba(167,139,250,0.3)" : "none",
+                }}
+              >
+                <div className="flex h-20 items-center justify-center" style={{ background: t.bg }}>
+                  <div
+                    className="h-6 w-6 rounded-full border-2"
+                    style={{ background: t.accent, borderColor: "rgba(255,255,255,0.3)" }}
+                  />
+                </div>
+                <div className="py-2 text-center text-xs font-medium" style={{ background: "var(--bg3)", color: "var(--text2)" }}>
+                  {t.name}
+                </div>
               </div>
-              <div className="py-2 text-center text-xs font-medium" style={{ background: "var(--bg3)", color: "var(--text2)" }}>
-                {t.name}
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
 
-      {/* Profile Editor */}
-      <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+        {/* Profile Editor */}
+        <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Profile</h3>
         <div className="mb-4">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
@@ -126,7 +136,10 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
-                  const ext = file.name.split(".").pop();
+                  if (file.size > MAX_UPLOAD_SIZE) { alert("Max file size is 5MB"); return; }
+                  if (!file.type.startsWith("image/")) { alert("Only image files allowed"); return; }
+                  const ext = file.name.split(".").pop()?.toLowerCase();
+                  if (!ext || !ALLOWED_IMAGE_EXTENSIONS.includes(ext)) { alert("Unsupported image format"); return; }
                   const path = `avatars/${profile.id}.${ext}`;
                   const { error } = await supabase.storage
                     .from("avatars")
@@ -140,13 +153,13 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
             </label>
           </div>
         </div>
-      </div>
+        </div>
 
-      {/* Button Style */}
-      <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+        {/* Button Style */}
+        <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Button Style</h3>
         <div className="flex flex-wrap gap-2.5">
-          {["rounded", "pill", "square", "outline"].map((style) => (
+          {(["rounded", "pill", "square", "outline"] as const).map((style) => (
             <button
               key={style}
               onClick={() => save({ button_style: style })}
@@ -160,10 +173,10 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
             </button>
           ))}
         </div>
-      </div>
+        </div>
 
-      {/* Custom CSS */}
-      <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+        {/* Custom CSS */}
+        <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Custom CSS</h3>
         <textarea
           value={profile.custom_css || ""}
@@ -174,30 +187,35 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
           rows={4}
           placeholder="/* Add custom styles here */"
         />
-      </div>
+        </div>
 
-      {/* Font Selector */}
-      <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+        {/* Font Selector */}
+        <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Font</h3>
+        <p className="mb-3 text-xs" style={{ color: "var(--text3)" }}>
+          The selected font applies to your public page and the phone preview.
+        </p>
         <div className="flex flex-wrap gap-2.5">
           {FONT_OPTIONS.map((font) => (
             <button
               key={font.id}
               onClick={() => save({ font: font.id })}
-              className="rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors"
+              className="min-w-[140px] rounded-lg border px-3.5 py-3 text-left transition-colors"
               style={{
                 borderColor: profile.font === font.id ? "var(--accent)" : "var(--border)",
                 color: profile.font === font.id ? "var(--accent)" : "var(--text2)",
+                fontFamily: getFontStack(font.id),
               }}
             >
-              {font.label}
+              <div className="text-sm font-semibold">{font.label}</div>
+              <div className="mt-1 text-[11px] opacity-70">Aa 123 Creator Studio</div>
             </button>
           ))}
         </div>
-      </div>
+        </div>
 
-      {/* Custom Colors */}
-      <div className="rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+        {/* Custom Colors */}
+        <div className="rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Custom Colors</h3>
         <div className="grid grid-cols-2 gap-4">
           {/* Accent Color */}
@@ -273,7 +291,20 @@ export function AppearanceEditor({ profile: initialProfile }: Props) {
             </div>
           </div>
         </div>
+        </div>
       </div>
-    </>
+
+      <div className="hidden xl:block">
+        <div className="sticky top-8 rounded-2xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+          <div className="mb-4">
+            <h3 className="text-sm font-bold">Live Preview</h3>
+            <p className="mt-1 text-xs" style={{ color: "var(--text3)" }}>
+              Theme, colors, and button style update here instantly while you edit.
+            </p>
+          </div>
+          <PhonePreview profile={profile} links={links} socialLinks={socialLinks} />
+        </div>
+      </div>
+    </div>
   );
 }
