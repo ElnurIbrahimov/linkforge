@@ -4,13 +4,15 @@ import { useState, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import type { Link } from "@/lib/types";
+import { ALLOWED_IMAGE_EXTENSIONS, MAX_UPLOAD_SIZE } from "@/lib/constants";
 
 interface Props {
   profileId: string;
   initialLinks: Link[];
+  clickCounts: Record<string, number>;
 }
 
-export function LinksManager({ profileId, initialLinks }: Props) {
+export function LinksManager({ profileId, initialLinks, clickCounts }: Props) {
   const [links, setLinks] = useState<Link[]>(initialLinks);
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -18,6 +20,8 @@ export function LinksManager({ profileId, initialLinks }: Props) {
   const [newUrl, setNewUrl] = useState("");
   const [newIcon, setNewIcon] = useState("🔗");
   const [newType, setNewType] = useState("link");
+  const [savingAdd, setSavingAdd] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const dragItem = useRef<number | null>(null);
   const dragOver = useRef<number | null>(null);
   const router = useRouter();
@@ -68,6 +72,7 @@ export function LinksManager({ profileId, initialLinks }: Props) {
 
   const addLink = async () => {
     if (!newTitle || (newType !== "header" && !newUrl)) return;
+    setSavingAdd(true);
 
     const { data } = await supabase
       .from("links")
@@ -91,11 +96,14 @@ export function LinksManager({ profileId, initialLinks }: Props) {
       setAdding(false);
       router.refresh();
     }
+    setSavingAdd(false);
   };
 
   const deleteLink = async (id: string) => {
+    setDeletingId(id);
     setLinks(links.filter((l) => l.id !== id));
     await supabase.from("links").delete().eq("id", id);
+    setDeletingId(null);
     router.refresh();
   };
 
@@ -174,10 +182,11 @@ export function LinksManager({ profileId, initialLinks }: Props) {
           <div className="flex gap-2">
             <button
               onClick={addLink}
-              className="rounded-lg px-4 py-2 text-sm font-semibold text-white"
+              disabled={savingAdd}
+              className="rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               style={{ background: "var(--accent)" }}
             >
-              Add
+              {savingAdd ? "Adding..." : "Add"}
             </button>
             <button
               onClick={() => setAdding(false)}
@@ -187,6 +196,24 @@ export function LinksManager({ profileId, initialLinks }: Props) {
               Cancel
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Empty state */}
+      {links.length === 0 && !adding && (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed py-16 text-center" style={{ borderColor: "var(--border)" }}>
+          <div className="mb-3 text-4xl">🔗</div>
+          <h3 className="mb-1 text-lg font-bold">No links yet</h3>
+          <p className="mb-4 text-sm" style={{ color: "var(--text3)" }}>
+            Add your first link to get started
+          </p>
+          <button
+            onClick={() => setAdding(true)}
+            className="rounded-lg px-5 py-2.5 text-sm font-semibold text-white"
+            style={{ background: "linear-gradient(135deg, var(--accent), #ec4899)" }}
+          >
+            + Add Your First Link
+          </button>
         </div>
       )}
 
@@ -202,7 +229,7 @@ export function LinksManager({ profileId, initialLinks }: Props) {
           className="mb-2 flex items-center gap-3 rounded-[10px] border border-transparent px-3.5 py-3.5 transition-colors hover:border-[var(--border)]"
           style={{ background: "var(--bg3)" }}
         >
-          <span className="cursor-grab select-none text-base" style={{ color: "var(--text3)" }}>
+          <span className="cursor-grab select-none text-base" style={{ color: "var(--text3)" }} aria-label="Drag to reorder" role="button">
             ⠿
           </span>
           <span className="w-7 text-center text-xl">{link.icon}</span>
@@ -236,7 +263,10 @@ export function LinksManager({ profileId, initialLinks }: Props) {
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (!file) return;
-                        const ext = file.name.split(".").pop();
+                        if (file.size > MAX_UPLOAD_SIZE) { alert("Max file size is 5MB"); return; }
+                        if (!file.type.startsWith("image/")) { alert("Only image files allowed"); return; }
+                        const ext = file.name.split(".").pop()?.toLowerCase();
+                        if (!ext || !ALLOWED_IMAGE_EXTENSIONS.includes(ext)) { alert("Unsupported format"); return; }
                         const path = `thumbnails/${link.id}.${ext}`;
                         const { error } = await supabase.storage
                           .from("avatars")
@@ -303,17 +333,22 @@ export function LinksManager({ profileId, initialLinks }: Props) {
               </div>
             ) : (
               <>
-                <div className="truncate text-sm font-medium">
-                  {link.title}
-                  {(link.starts_at || link.expires_at) && (
-                    <span className="text-[10px]" style={{ color: "var(--accent)" }}> ⏰</span>
-                  )}
-                </div>
-                {link.link_type !== "header" && (
-                  <div className="truncate text-[11px] font-mono" style={{ color: "var(--text3)" }}>
-                    {link.url}
+                 <div className="truncate text-sm font-medium">
+                   {link.title}
+                   {(link.starts_at || link.expires_at) && (
+                     <span className="text-[10px]" style={{ color: "var(--accent)" }}> ⏰</span>
+                   )}
                   </div>
-                )}
+                  {link.link_type === "link" && (
+                    <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide" style={{ color: "var(--text3)" }}>
+                      {(clickCounts[link.id] || 0).toLocaleString()} clicks
+                    </div>
+                  )}
+                  {link.link_type !== "header" && (
+                    <div className="truncate text-[11px] font-mono" style={{ color: "var(--text3)" }}>
+                      {link.url}
+                    </div>
+                  )}
               </>
             )}
           </div>
@@ -324,6 +359,7 @@ export function LinksManager({ profileId, initialLinks }: Props) {
               type="checkbox"
               checked={link.enabled}
               onChange={() => toggleLink(link.id)}
+              aria-label={`Toggle ${link.title} visibility`}
               className="peer sr-only"
             />
             <span
@@ -345,7 +381,8 @@ export function LinksManager({ profileId, initialLinks }: Props) {
           {/* Delete */}
           <button
             onClick={() => deleteLink(link.id)}
-            className="rounded-lg border px-2.5 py-1.5 text-xs"
+            disabled={deletingId === link.id}
+            className="rounded-lg border px-2.5 py-1.5 text-xs disabled:opacity-50"
             style={{ borderColor: "var(--border)", color: "var(--red)" }}
           >
             🗑️

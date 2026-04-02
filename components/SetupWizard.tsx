@@ -1,15 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
-type Step = "account" | "profile" | "links";
+type Step = "checking" | "schema" | "account" | "profile" | "links";
 
 export function SetupWizard() {
-  const [step, setStep] = useState<Step>("account");
+  const [step, setStep] = useState<Step>("checking");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [schemaMessage, setSchemaMessage] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  // Check database readiness on mount
+  useEffect(() => {
+    fetch("/api/setup/check")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.ready) {
+          if (data.hasProfile) {
+            // Already set up — redirect to admin
+            window.location.href = "/admin";
+          } else {
+            setStep("account");
+          }
+        } else {
+          setSchemaMessage(data.message || "Database setup required");
+          setStep("schema");
+        }
+      })
+      .catch(() => setStep("account")); // Fallback: try anyway
+  }, []);
   const router = useRouter();
   const supabase = createClient();
 
@@ -30,6 +52,23 @@ export function SetupWizard() {
     e.preventDefault();
     setLoading(true);
     setError("");
+
+    // Password validation
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters");
+      setLoading(false);
+      return;
+    }
+    if (!/[A-Z]/.test(password)) {
+      setError("Password must contain an uppercase letter");
+      setLoading(false);
+      return;
+    }
+    if (!/[0-9]/.test(password)) {
+      setError("Password must contain a number");
+      setLoading(false);
+      return;
+    }
 
     const { data, error } = await supabase.auth.signUp({ email, password });
     if (error) {
@@ -139,7 +178,136 @@ export function SetupWizard() {
     setLinks(links.filter((_, i) => i !== index));
   };
 
-  const stepNumber = step === "account" ? 1 : step === "profile" ? 2 : 3;
+  const stepNumber = step === "checking" ? 0 : step === "schema" ? 0 : step === "account" ? 1 : step === "profile" ? 2 : 3;
+
+  // Loading/checking state
+  if (step === "checking") {
+    return (
+      <div className="flex min-h-screen items-center justify-center" style={{ background: "var(--bg)" }}>
+        <div className="text-center">
+          <div
+            className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl text-lg font-extrabold text-white animate-pulse"
+            style={{ background: "linear-gradient(135deg, var(--accent), #ec4899)" }}
+          >
+            LF
+          </div>
+          <p className="text-sm" style={{ color: "var(--text3)" }}>Checking setup...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Schema setup required
+  if (step === "schema") {
+    // SQL available at /setup/migration.sql (combined migration file)
+    return (
+      <div className="flex min-h-screen items-center justify-center" style={{ background: "var(--bg)" }}>
+        <div className="w-full max-w-lg px-6 py-12">
+          <div className="mb-8 text-center">
+            <div
+              className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl text-lg font-extrabold text-white"
+              style={{ background: "linear-gradient(135deg, var(--accent), #ec4899)" }}
+            >
+              LF
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight">One more step</h1>
+            <p className="mt-1 text-sm" style={{ color: "var(--text3)" }}>
+              {schemaMessage}
+            </p>
+          </div>
+
+          <div className="rounded-xl border p-6" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+            <h3 className="mb-3 text-[15px] font-semibold">Set up your database</h3>
+            <ol className="space-y-3 text-sm" style={{ color: "var(--text2)" }}>
+              <li className="flex gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold" style={{ background: "var(--accent)", color: "#fff" }}>1</span>
+                <span>Open your <a href="https://supabase.com/dashboard" target="_blank" className="underline hover:text-white">Supabase Dashboard</a></span>
+              </li>
+              <li className="flex gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold" style={{ background: "var(--accent)", color: "#fff" }}>2</span>
+                <span>Go to <strong>SQL Editor</strong> in the left sidebar</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold" style={{ background: "var(--accent)", color: "#fff" }}>3</span>
+                <span>Paste the SQL below and click <strong>Run</strong></span>
+              </li>
+            </ol>
+
+            <div className="mt-4 relative">
+              <pre className="max-h-48 overflow-auto rounded-lg p-4 text-[11px] font-mono leading-relaxed scrollbar-thin" style={{ background: "var(--bg)", color: "var(--text3)" }}>
+                {`-- Run this in Supabase SQL Editor
+-- It creates all tables LinkForge needs
+
+CREATE TABLE IF NOT EXISTS profiles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  display_name TEXT NOT NULL,
+  bio TEXT,
+  avatar_url TEXT,
+  theme TEXT DEFAULT 'midnight',
+  button_style TEXT DEFAULT 'rounded',
+  custom_css TEXT,
+  font TEXT DEFAULT 'outfit',
+  seo_title TEXT,
+  seo_description TEXT,
+  og_image_url TEXT,
+  ga_tracking_id TEXT,
+  fb_pixel_id TEXT,
+  custom_accent TEXT,
+  custom_bg TEXT,
+  show_branding BOOLEAN DEFAULT true,
+  collect_emails BOOLEAN DEFAULT false,
+  webhook_url TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);`}
+              </pre>
+              <button
+                onClick={() => {
+                  fetch("/setup/migration.sql").then(r => r.text()).then(sql => {
+                    navigator.clipboard.writeText(sql);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }).catch(() => {
+                    // Fallback: copy the truncated preview
+                    setCopied(false);
+                  });
+                }}
+                className="absolute right-2 top-2 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-all"
+                style={{ background: "var(--bg3)", color: copied ? "var(--green)" : "var(--text3)" }}
+              >
+                {copied ? "Copied!" : "Copy Full SQL"}
+              </button>
+            </div>
+
+            <button
+              onClick={() => {
+                setStep("checking");
+                // Re-check after a short delay
+                setTimeout(() => {
+                  fetch("/api/setup/check")
+                    .then(r => r.json())
+                    .then(data => {
+                      if (data.ready) {
+                        setStep("account");
+                      } else {
+                        setSchemaMessage(data.message || "Tables still not found. Make sure you ran the SQL.");
+                        setStep("schema");
+                      }
+                    })
+                    .catch(() => setStep("schema"));
+                }, 500);
+              }}
+              className="mt-4 w-full rounded-lg py-2.5 text-sm font-semibold text-white transition-all hover:brightness-110"
+              style={{ background: "linear-gradient(135deg, var(--accent), #ec4899)" }}
+            >
+              I ran the SQL — Continue
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center" style={{ background: "var(--bg)" }}>
@@ -204,11 +372,14 @@ export function SetupWizard() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                minLength={6}
+                minLength={8}
                 className="w-full rounded-lg border px-3 py-2.5 text-sm"
                 style={{ background: "var(--bg2)", borderColor: "var(--border)", color: "var(--text)" }}
-                placeholder="Min 6 characters"
+                placeholder="Min 8 characters"
               />
+              <p className="mt-1 text-[10px]" style={{ color: "var(--text3)" }}>
+                Min 8 characters, one uppercase, one number
+              </p>
             </div>
             <button
               type="submit"
