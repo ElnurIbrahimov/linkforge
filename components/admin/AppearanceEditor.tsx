@@ -28,7 +28,19 @@ export function AppearanceEditor({ profile: initialProfile, links, socialLinks }
     setSaving(true);
     const merged = { ...profile, ...updates };
     setProfile(merged as Profile);
-    await supabase.from("profiles").update(updates).eq("id", profile.id);
+    
+    const res = await fetch("/api/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    });
+    
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({ error: "Failed to save" }));
+      alert(data.error || "Failed to save");
+      setProfile(initialProfile);
+    }
+    
     setSaving(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
@@ -88,13 +100,19 @@ export function AppearanceEditor({ profile: initialProfile, links, socialLinks }
         <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Profile</h3>
         <div className="mb-4">
-          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
-            Display Name
-          </label>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text2)" }}>
+              Display Name
+            </label>
+            <span className="text-[10px]" style={{ color: "var(--text3)" }}>
+              {profile.display_name.length} / 75
+            </span>
+          </div>
           <input
             value={profile.display_name}
-            onChange={(e) => setProfile({ ...profile, display_name: e.target.value })}
+            onChange={(e) => setProfile({ ...profile, display_name: e.target.value.slice(0, 75) })}
             onBlur={() => save({ display_name: profile.display_name })}
+            maxLength={75}
             className="w-full rounded-lg border px-3 py-2.5 text-sm"
             style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
           />
@@ -178,10 +196,16 @@ export function AppearanceEditor({ profile: initialProfile, links, socialLinks }
         {/* Custom CSS */}
         <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Custom CSS</h3>
+        <div className="mb-1.5 flex items-center justify-end">
+          <span className="text-[10px]" style={{ color: "var(--text3)" }}>
+            {(profile.custom_css || "").length.toLocaleString()} / 5,000
+          </span>
+        </div>
         <textarea
           value={profile.custom_css || ""}
-          onChange={(e) => setProfile({ ...profile, custom_css: e.target.value })}
+          onChange={(e) => setProfile({ ...profile, custom_css: e.target.value.slice(0, 5000) })}
           onBlur={() => save({ custom_css: profile.custom_css })}
+          maxLength={5000}
           className="w-full rounded-lg border px-3 py-2.5 font-mono text-xs"
           style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
           rows={4}

@@ -4,15 +4,7 @@ import { getDeviceType, getBrowser } from "@/lib/analytics";
 import { RATE_LIMIT, RATE_WINDOW_MS, EMAIL_RATE_LIMIT, EMAIL_RATE_WINDOW_MS } from "@/lib/constants";
 import { verifyCsrf } from "@/lib/security";
 import { logger } from "@/lib/logger";
-import type { EventType } from "@/lib/types";
-
-interface TrackRequestBody {
-  event_type: string;
-  link_id?: string;
-  email?: string;
-  referrer?: string;
-  website?: string; // honeypot field for bot detection
-}
+import { zTrackEvent, validateWithSchema } from "@/lib/validations";
 
 async function computeSessionHash(ip: string, ua: string, profileId: string): Promise<string> {
   const today = new Date().toISOString().split("T")[0];
@@ -69,9 +61,6 @@ async function isRateLimitedPersistent(
   return data.allowed === false;
 }
 
-const VALID_EVENT_TYPES: EventType[] = ["page_view", "link_click", "email_collect"];
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function isValidWebhookUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
@@ -105,18 +94,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const body: TrackRequestBody = await request.json();
-    const { event_type, link_id, email } = body;
-
-    // Validate event_type
-    if (!(VALID_EVENT_TYPES as readonly string[]).includes(event_type)) {
-      return NextResponse.json({ error: "Invalid event_type" }, { status: 400 });
+    const body = await request.json();
+    const validation = validateWithSchema(zTrackEvent, body);
+    if (!validation.success) {
+      return NextResponse.json({ error: validation.errors?.[0] || "Invalid request" }, { status: 400 });
     }
-
-    // Validate link_id is UUID if provided
-    if (link_id && !UUID_RE.test(link_id)) {
-      return NextResponse.json({ error: "Invalid link_id" }, { status: 400 });
-    }
+    const { event_type, link_id, email } = validation.data;
 
     // Get the profile (single-user app)
     const { data: profile } = await supabase
