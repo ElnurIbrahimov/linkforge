@@ -1,13 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDeviceType, getBrowser } from "@/lib/analytics";
+import { RATE_LIMIT, RATE_WINDOW_MS } from "@/lib/constants";
+import { verifyCsrf } from "@/lib/security";
+import { logger } from "@/lib/logger";
+import type { EventType } from "@/lib/types";
+
+interface TrackRequestBody {
+  event_type: string;
+  link_id?: string;
+  email?: string;
+  referrer?: string;
+}
+
+async function computeSessionHash(ip: string, ua: string, profileId: string): Promise<string> {
+  const today = new Date().toISOString().split("T")[0];
+  const data = `${ip}:${ua}:${profileId}:${today}`;
+  const encoder = new TextEncoder();
+  const hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(data));
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+}
 
 // In-memory rate limiter with eviction
-// Note: On serverless platforms, this resets per cold start.
-// For production scale, replace with @upstash/ratelimit + Redis.
+// This now acts only as a fallback if the SQL rate limit function is missing.
 const rateMap = new Map<string, { count: number; resetAt: number }>();
-const RATE_LIMIT = 60;
-const RATE_WINDOW = 60_000;
 let lastEviction = Date.now();
 const EVICTION_INTERVAL = 300_000; // 5 minutes
 
@@ -24,14 +41,32 @@ function isRateLimited(ip: string): boolean {
 
   const entry = rateMap.get(ip);
   if (!entry || now > entry.resetAt) {
-    rateMap.set(ip, { count: 1, resetAt: now + RATE_WINDOW });
+    rateMap.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
     return false;
   }
   entry.count++;
   return entry.count > RATE_LIMIT;
 }
 
-const VALID_EVENT_TYPES = ["page_view", "link_click", "email_collect"];
+async function isRateLimitedPersistent(
+  supabase: ReturnType<typeof createAdminClient>,
+  rateKey: string,
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc("consume_request_rate_limit", {
+    p_key: rateKey,
+    p_limit: RATE_LIMIT,
+    p_window_ms: RATE_WINDOW_MS,
+  });
+
+  if (error || !data || typeof data !== "object") {
+    logger.warn("Falling back to in-memory rate limiter", { error: error?.message || "missing SQL function" });
+    return isRateLimited(rateKey);
+  }
+
+  return data.allowed === false;
+}
+
+const VALID_EVENT_TYPES: EventType[] = ["page_view", "link_click", "email_collect"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isValidWebhookUrl(url: string): boolean {
@@ -47,18 +82,31 @@ function isValidWebhookUrl(url: string): boolean {
 
 export async function POST(request: NextRequest) {
   try {
+    const contentLength = parseInt(request.headers.get("content-length") || "0");
+    if (contentLength > 4096) {
+      return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+    }
+
+    const userAgent = request.headers.get("user-agent") || "";
     const forwarded = request.headers.get("x-forwarded-for");
     const ip = forwarded?.split(",")[0]?.trim() || "unknown";
+    const rateKey = ip !== "unknown" ? `ip:${ip}` : `ua:${userAgent.slice(0, 120)}`;
+    const supabase = createAdminClient();
 
-    if (isRateLimited(ip)) {
+    if (await isRateLimitedPersistent(supabase, rateKey)) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
 
-    const body = await request.json();
+    // CSRF protection — verify same-origin
+    if (!verifyCsrf(request)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const body: TrackRequestBody = await request.json();
     const { event_type, link_id, email } = body;
 
     // Validate event_type
-    if (!VALID_EVENT_TYPES.includes(event_type)) {
+    if (!(VALID_EVENT_TYPES as readonly string[]).includes(event_type)) {
       return NextResponse.json({ error: "Invalid event_type" }, { status: 400 });
     }
 
@@ -66,8 +114,6 @@ export async function POST(request: NextRequest) {
     if (link_id && !UUID_RE.test(link_id)) {
       return NextResponse.json({ error: "Invalid link_id" }, { status: 400 });
     }
-
-    const supabase = createAdminClient();
 
     // Get the profile (single-user app)
     const { data: profile } = await supabase
@@ -87,6 +133,19 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Invalid email" }, { status: 400 });
       }
 
+      // Check for duplicate before inserting
+      const { data: existing } = await supabase
+        .from("collected_emails")
+        .select("id")
+        .eq("profile_id", profile.id)
+        .eq("email", email)
+        .limit(1)
+        .maybeSingle();
+
+      if (existing) {
+        return NextResponse.json({ ok: true }); // silently succeed, don't store duplicate
+      }
+
       await supabase.from("collected_emails").insert({
         profile_id: profile.id,
         email,
@@ -94,38 +153,53 @@ export async function POST(request: NextRequest) {
 
       // Fire webhook if configured
       if (profile.webhook_url && isValidWebhookUrl(profile.webhook_url)) {
-        fetch(profile.webhook_url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ event: "email_collected", email }),
-        }).catch(() => {});
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          await fetch(profile.webhook_url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ event: "email_collected", email }),
+            signal: controller.signal,
+          });
+        } catch (err) {
+          await supabase.from("webhook_queue").insert({
+            profile_id: profile.id,
+            event_type: "email_collected",
+            payload: JSON.stringify({ email }),
+            webhook_url: profile.webhook_url,
+            attempts: 1,
+          });
+          logger.warn("Webhook failed, queued for retry", { url: profile.webhook_url, error: String(err) });
+        } finally {
+          clearTimeout(timeout);
+        }
       }
 
       return NextResponse.json({ ok: true });
     }
 
     // Get geo data from IP
-    const userAgent = request.headers.get("user-agent") || "";
-    const referrer = request.headers.get("referer") || body.referrer || null;
-
-    let country = null;
-    let city = null;
-
-    // Try free IP geolocation (best-effort, with 2s timeout)
-    if (ip !== "unknown" && ip !== "127.0.0.1" && ip !== "::1") {
+    const rawReferrer = request.headers.get("referer") || body.referrer || null;
+    let referrer: string | null = null;
+    if (rawReferrer) {
       try {
-        const geoRes = await fetch(`http://ip-api.com/json/${ip}?fields=country,city`, {
-          signal: AbortSignal.timeout(2000),
-        });
-        if (geoRes.ok) {
-          const geo = await geoRes.json();
-          country = geo.country || null;
-          city = geo.city || null;
+        const url = new URL(rawReferrer);
+        if (url.protocol === "http:" || url.protocol === "https:") {
+          referrer = rawReferrer.slice(0, 500); // cap length
         }
       } catch {
-        // Geo lookup failed or timed out — that's fine
+        // Invalid URL — discard
       }
     }
+
+    // Use Vercel's free geo headers (zero-latency, encrypted, no external API)
+    // Falls back to null on non-Vercel deployments
+    const country = request.headers.get("x-vercel-ip-country") || null;
+    const city = request.headers.get("x-vercel-ip-city") || null;
+
+    // Compute privacy-first session hash (daily unique, non-reversible)
+    const sessionHash = await computeSessionHash(ip, userAgent, profile.id);
 
     // Insert analytics event
     await supabase.from("analytics_events").insert({
@@ -137,19 +211,37 @@ export async function POST(request: NextRequest) {
       city,
       device_type: getDeviceType(userAgent),
       browser: getBrowser(userAgent),
+      session_hash: sessionHash,
     });
 
     // Fire webhook for link clicks
     if (event_type === "link_click" && profile.webhook_url && isValidWebhookUrl(profile.webhook_url)) {
-      fetch(profile.webhook_url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ event: "link_click", link_id }),
-      }).catch(() => {});
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      try {
+        await fetch(profile.webhook_url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ event: "link_click", link_id }),
+          signal: controller.signal,
+        });
+      } catch (err) {
+        await supabase.from("webhook_queue").insert({
+          profile_id: profile.id,
+          event_type: "link_click",
+          payload: JSON.stringify({ link_id }),
+          webhook_url: profile.webhook_url,
+          attempts: 1,
+        });
+        logger.warn("Webhook failed, queued for retry", { url: profile.webhook_url, error: String(err) });
+      } finally {
+        clearTimeout(timeout);
+      }
     }
 
     return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: "Failed" }, { status: 500 });
+  } catch (err) {
+    logger.error("Track endpoint failed", { error: String(err) });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
