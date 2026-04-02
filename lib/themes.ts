@@ -1,5 +1,7 @@
+import type { ThemeId } from "@/lib/types";
+
 export interface Theme {
-  id: string;
+  id: ThemeId;
   name: string;
   bg: string;
   text: string;

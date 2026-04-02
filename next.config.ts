@@ -37,16 +37,23 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://connect.facebook.net",
+              "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net",
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https: http:",
+              "img-src 'self' data: blob: https:",
               "font-src 'self' data:",
-              "connect-src 'self' https://*.supabase.co https://www.google-analytics.com https://ip-api.com https://api.qrserver.com",
+              "connect-src 'self' https://*.supabase.co https://www.google-analytics.com https://api.qrserver.com",
               "frame-src 'self' https://www.youtube.com https://open.spotify.com",
               "object-src 'none'",
               "base-uri 'self'",
             ].join("; "),
           },
+        ],
+      },
+      {
+        source: "/api/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Cache-Control", value: "no-store" },
         ],
       },
     ];

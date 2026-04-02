@@ -1,13 +1,22 @@
+// ── Discriminated union types ──────────────────────────────────────────
+export type ThemeId = "midnight" | "sunrise" | "ocean" | "forest" | "noir" | "cream" | "glass" | "aurora" | "sunset-blaze" | "cyberpunk";
+export type ButtonStyle = "rounded" | "pill" | "square" | "outline";
+export type LinkType = "link" | "header" | "embed";
+export type FontId = "outfit" | "inter" | "dm-sans" | "space-grotesk" | "plus-jakarta";
+export type SocialPlatformId = "twitter" | "instagram" | "youtube" | "linkedin" | "tiktok" | "github" | "discord" | "twitch" | "spotify" | "email";
+export type EventType = "page_view" | "link_click" | "email_collect";
+
+// ── Interfaces ────────────────────────────────────────────────────────
 export interface Profile {
   id: string;
   user_id: string;
   display_name: string;
   bio: string | null;
   avatar_url: string | null;
-  theme: string;
-  button_style: string;
+  theme: ThemeId;
+  button_style: ButtonStyle;
   custom_css: string | null;
-  font: string;
+  font: FontId;
   seo_title: string | null;
   seo_description: string | null;
   og_image_url: string | null;
@@ -29,7 +38,7 @@ export interface Link {
   url: string;
   icon: string;
   thumbnail_url: string | null;
-  link_type: string;
+  link_type: LinkType;
   sort_order: number;
   enabled: boolean;
   starts_at: string | null;
@@ -40,7 +49,7 @@ export interface Link {
 export interface SocialLink {
   id: string;
   profile_id: string;
-  platform: string;
+  platform: SocialPlatformId;
   url: string;
   sort_order: number;
 }
@@ -49,7 +58,7 @@ export interface AnalyticsEvent {
   id: string;
   profile_id: string;
   link_id: string | null;
-  event_type: string;
+  event_type: EventType;
   referrer: string | null;
   country: string | null;
   city: string | null;
@@ -65,7 +74,8 @@ export interface CollectedEmail {
   created_at: string;
 }
 
-export const FONT_OPTIONS = [
+// ── Constants ─────────────────────────────────────────────────────────
+export const FONT_OPTIONS: readonly { id: FontId; label: string }[] = [
   { id: "outfit", label: "Outfit" },
   { id: "inter", label: "Inter" },
   { id: "dm-sans", label: "DM Sans" },
@@ -73,7 +83,7 @@ export const FONT_OPTIONS = [
   { id: "plus-jakarta", label: "Plus Jakarta Sans" },
 ] as const;
 
-export const SOCIAL_PLATFORMS = [
+export const SOCIAL_PLATFORMS: readonly { id: SocialPlatformId; label: string; icon: string }[] = [
   { id: "twitter", label: "X / Twitter", icon: "𝕏" },
   { id: "instagram", label: "Instagram", icon: "📸" },
   { id: "youtube", label: "YouTube", icon: "▶️" },
