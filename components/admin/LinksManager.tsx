@@ -218,7 +218,11 @@ export function LinksManager({ profileId, initialLinks, clickCounts }: Props) {
       )}
 
       {/* Links list */}
-      {links.map((link, index) => (
+      {links.map((link, index) => {
+        const isActive = (!link.starts_at || new Date(link.starts_at) <= new Date()) && (!link.expires_at || new Date(link.expires_at) > new Date());
+        const statusBadge = !link.starts_at && !link.expires_at ? null : isActive ? null : link.starts_at && new Date(link.starts_at) > new Date() ? "Scheduled" : "Expired";
+
+        return (
         <div
           key={link.id}
           draggable
@@ -227,7 +231,7 @@ export function LinksManager({ profileId, initialLinks, clickCounts }: Props) {
           onDragEnd={handleDragEnd}
           onDragOver={(e) => e.preventDefault()}
           className="mb-2 flex items-center gap-3 rounded-[10px] border border-transparent px-3.5 py-3.5 transition-colors hover:border-[var(--border)]"
-          style={{ background: "var(--bg3)" }}
+          style={{ background: "var(--bg3)", opacity: link.enabled && isActive ? 1 : 0.5 }}
         >
           <span className="cursor-grab select-none text-base" style={{ color: "var(--text3)" }} aria-label="Drag to reorder" role="button">
             ⠿
@@ -333,11 +337,16 @@ export function LinksManager({ profileId, initialLinks, clickCounts }: Props) {
               </div>
             ) : (
               <>
-                 <div className="truncate text-sm font-medium">
-                   {link.title}
-                   {(link.starts_at || link.expires_at) && (
-                     <span className="text-[10px]" style={{ color: "var(--accent)" }}> ⏰</span>
-                   )}
+                  <div className="truncate text-sm font-medium">
+                    {link.title}
+                    {statusBadge && (
+                      <span className="ml-2 rounded px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "var(--accent)", color: "#fff" }}>
+                        {statusBadge}
+                      </span>
+                    )}
+                    {(link.starts_at || link.expires_at) && !statusBadge && (
+                      <span className="text-[10px]" style={{ color: "var(--accent)" }}> ⏰</span>
+                    )}
                   </div>
                   {link.link_type === "link" && (
                     <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide" style={{ color: "var(--text3)" }}>
@@ -388,7 +397,8 @@ export function LinksManager({ profileId, initialLinks, clickCounts }: Props) {
             🗑️
           </button>
         </div>
-      ))}
+        );
+      })}
 
       {!adding && (
         <button

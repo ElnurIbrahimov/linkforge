@@ -71,6 +71,8 @@ export interface CollectedEmail {
   id: string;
   profile_id: string;
   email: string;
+  verified: boolean;
+  verify_token: string | null;
   created_at: string;
 }
 

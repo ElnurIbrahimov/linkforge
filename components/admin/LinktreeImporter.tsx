@@ -196,7 +196,7 @@ export function LinktreeImporter() {
 
           {links.map((link, i) => (
             <div
-              key={link.url}
+              key={i}
               className="mb-2 flex items-center gap-3 rounded-[10px] px-3.5 py-3 transition-colors"
               style={{ background: link.selected ? "var(--bg3)" : "var(--bg2)", opacity: link.selected ? 1 : 0.5 }}
             >

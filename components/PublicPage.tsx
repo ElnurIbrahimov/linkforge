@@ -284,6 +284,14 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
                );
             }
 
+            const buttonStyle = profile.button_style || "rounded";
+            const styleClasses = {
+              rounded: "rounded-[1.75rem] min-[430px]:rounded-3xl",
+              pill: "rounded-full",
+              square: "rounded-none",
+              outline: "rounded-[1.75rem] min-[430px]:rounded-3xl bg-transparent border-2",
+            }[buttonStyle];
+
             return (
               <a
                 key={link.id}
@@ -298,10 +306,12 @@ export function PublicPage({ profile, links, socialLinks }: Props) {
                   }).catch(() => { /* fire-and-forget */ });
                 }}
                 role="listitem"
-                className={`bento-item group relative flex flex-col justify-between overflow-hidden rounded-[1.75rem] p-5 backdrop-blur-3xl transition-all duration-500 min-[430px]:rounded-3xl min-[430px]:p-7 ${
+                className={`bento-item group relative flex flex-col justify-between overflow-hidden ${styleClasses} p-5 backdrop-blur-3xl transition-all duration-500 min-[430px]:p-7 ${
                   isWide ? "col-span-full min-[430px]:col-span-2" : "col-span-full min-[430px]:col-span-1"
                 } ${isTall ? "row-span-1 sm:row-span-2" : ""}`}
-                style={{ background: "var(--theme-card)", border: "1px solid var(--theme-border)" }}
+                style={buttonStyle === "outline" 
+                  ? { background: "transparent", borderColor: "var(--theme-border)" }
+                  : { background: "var(--theme-card)", border: "1px solid var(--theme-border)" }}
               >
                 <div
                   className="absolute inset-0 opacity-0 transition-opacity duration-700 group-hover:opacity-100"

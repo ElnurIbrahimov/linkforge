@@ -2,8 +2,11 @@ import { ImageResponse } from "next/og";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
+export const revalidate = 3600;
 
 export async function GET() {
+  const headers = new Headers();
+  headers.set("Cache-Control", "public, max-age=3600, s-maxage=86400");
   const supabase = createAdminClient();
   const { data: profile } = await supabase
     .from("profiles")
@@ -41,6 +44,6 @@ export async function GET() {
         </div>
       </div>
     ),
-    { width: 1200, height: 630 }
+    { width: 1200, height: 630, headers }
   );
 }

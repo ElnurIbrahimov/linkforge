@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { validateLinkUrl } from "@/lib/sanitize";
-import { verifyCsrf } from "@/lib/security";
+import { verifyCsrf, validateUrlForSsrf } from "@/lib/security";
 import { logger } from "@/lib/logger";
 
 export async function POST(request: NextRequest) {
@@ -25,6 +25,11 @@ export async function POST(request: NextRequest) {
     const { url } = await request.json();
     if (!url || !url.includes("linktr.ee")) {
       return NextResponse.json({ error: "Please provide a valid Linktree URL" }, { status: 400 });
+    }
+
+    // Validate URL before fetching (SSRF protection)
+    if (!validateUrlForSsrf(url)) {
+      return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
     }
 
     // Fetch the Linktree page

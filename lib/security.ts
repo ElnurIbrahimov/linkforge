@@ -65,3 +65,61 @@ export function isValidIp(ip: string): boolean {
   }
   return false;
 }
+
+/**
+ * Blocked IPv6 localhost addresses for SSRF protection.
+ */
+const BLOCKED_IPV6_LOCALHOST = ["::1", "::ffff:127.0.0.1", "::ffff:0:0:0:0"];
+
+/**
+ * Check if a hostname is a blocked localhost address (IPv4 or IPv6).
+ */
+export function isLocalhost(hostname: string): boolean {
+  // IPv4 localhost
+  if (hostname === "localhost" || hostname.startsWith("127.") || hostname.startsWith("0.0.0.0")) {
+    return true;
+  }
+  // IPv6 localhost
+  if (BLOCKED_IPV6_LOCALHOST.includes(hostname)) {
+    return true;
+  }
+  // link-local addresses
+  if (hostname.startsWith("169.254.") || hostname.startsWith("fe80:")) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Validate a URL for SSRF protection.
+ * Returns false if the URL points to localhost or private networks.
+ */
+export function validateUrlForSsrf(urlString: string): boolean {
+  try {
+    const url = new URL(urlString);
+    const hostname = url.hostname;
+
+    // Block private IP ranges
+    if (
+      hostname.startsWith("10.") ||
+      hostname.startsWith("172.16.") ||
+      hostname.startsWith("192.168.") ||
+      hostname.startsWith("127.") ||
+      hostname.startsWith("169.254.") ||
+      hostname.startsWith("0.0.0.0") ||
+      isLocalhost(hostname) ||
+      hostname.endsWith(".internal")
+    ) {
+      return false;
+    }
+
+    // Block localhost variants
+    if (hostname === "localhost" || isLocalhost(hostname)) {
+      return false;
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}

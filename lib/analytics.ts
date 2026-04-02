@@ -21,6 +21,9 @@ interface AnalyticsEventRow {
   device_type: string | null;
   browser: string | null;
   session_hash?: string | null;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
   created_at: string;
 }
 
@@ -55,18 +58,6 @@ function buildDailySeries(events: Pick<AnalyticsEventRow, "created_at">[], days:
   }
 
   return [...dailyMap.values()];
-}
-
-export function aggregateLinkClicks(events: Pick<AnalyticsEventRow, "link_id">[]): Map<string, number> {
-  const clickMap = new Map<string, number>();
-
-  for (const event of events) {
-    if (event.link_id) {
-      clickMap.set(event.link_id, (clickMap.get(event.link_id) || 0) + 1);
-    }
-  }
-
-  return clickMap;
 }
 
 export function aggregateDashboardMetrics(

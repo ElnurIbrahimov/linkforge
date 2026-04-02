@@ -17,20 +17,14 @@ export async function GET() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Count unique session hashes today (privacy-first unique visitors)
-    // Fall back to raw event count if session_hash not populated yet
-    const { data: events } = await supabase
-      .from("analytics_events")
-      .select("session_hash")
-      .eq("profile_id", profile.id)
-      .eq("event_type", "page_view")
-      .gte("created_at", today.toISOString());
+    const { data: countData } = await supabase.rpc("count_unique_visitors", {
+      p_profile_id: profile.id,
+      p_date: today.toISOString(),
+    });
 
-    if (!events || events.length === 0) return NextResponse.json({ count: 0 });
-
-    // Count unique session hashes (or total events as fallback)
-    const uniqueHashes = new Set(events.map(e => e.session_hash).filter(Boolean));
-    const count = uniqueHashes.size > 0 ? uniqueHashes.size : events.length;
+    const count = Array.isArray(countData) && countData[0]?.count !== undefined
+      ? Number(countData[0].count)
+      : 0;
 
     return NextResponse.json({ count }, {
       headers: {

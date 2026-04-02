@@ -11,6 +11,10 @@ export const MAX_UPLOAD_SIZE = 5 * 1024 * 1024;
 export const RATE_LIMIT = 60;
 export const RATE_WINDOW_MS = 60_000;
 
+/** Email collection rate limits */
+export const EMAIL_RATE_LIMIT = 3;
+export const EMAIL_RATE_WINDOW_MS = 5 * 60_000; // 5 minutes
+
 /** Analytics display limits */
 export const TOP_COUNTRIES_LIMIT = 6;
 export const TOP_REFERRERS_LIMIT = 5;

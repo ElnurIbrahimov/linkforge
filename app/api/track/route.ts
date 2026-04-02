@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDeviceType, getBrowser } from "@/lib/analytics";
-import { RATE_LIMIT, RATE_WINDOW_MS } from "@/lib/constants";
+import { RATE_LIMIT, RATE_WINDOW_MS, EMAIL_RATE_LIMIT, EMAIL_RATE_WINDOW_MS } from "@/lib/constants";
 import { verifyCsrf } from "@/lib/security";
 import { logger } from "@/lib/logger";
 import type { EventType } from "@/lib/types";
@@ -11,6 +11,7 @@ interface TrackRequestBody {
   link_id?: string;
   email?: string;
   referrer?: string;
+  website?: string; // honeypot field for bot detection
 }
 
 async function computeSessionHash(ip: string, ua: string, profileId: string): Promise<string> {
@@ -51,11 +52,13 @@ function isRateLimited(ip: string): boolean {
 async function isRateLimitedPersistent(
   supabase: ReturnType<typeof createAdminClient>,
   rateKey: string,
+  limit = RATE_LIMIT,
+  windowMs = RATE_WINDOW_MS,
 ): Promise<boolean> {
   const { data, error } = await supabase.rpc("consume_request_rate_limit", {
     p_key: rateKey,
-    p_limit: RATE_LIMIT,
-    p_window_ms: RATE_WINDOW_MS,
+    p_limit: limit,
+    p_window_ms: windowMs,
   });
 
   if (error || !data || typeof data !== "object") {
@@ -128,6 +131,17 @@ export async function POST(request: NextRequest) {
 
     // Handle email collection
     if (event_type === "email_collect" && profile.collect_emails) {
+      // Honeypot check: if website field is present, it's a bot
+      if (body.website) {
+        return NextResponse.json({ ok: true }); // silently succeed, don't process
+      }
+
+      // IP-based rate limit: max 3 email collects per IP per 5 minutes
+      const emailRateKey = `email:${ip}`;
+      if (await isRateLimitedPersistent(supabase, emailRateKey, EMAIL_RATE_LIMIT, EMAIL_RATE_WINDOW_MS)) {
+        return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+      }
+
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!email || !emailRegex.test(email)) {
         return NextResponse.json({ error: "Invalid email" }, { status: 400 });
@@ -146,9 +160,15 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true }); // silently succeed, don't store duplicate
       }
 
+      // Generate verification token
+      const verifyToken = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map(b => b.toString(16).padStart(2, "0"))
+        .join("");
+
       await supabase.from("collected_emails").insert({
         profile_id: profile.id,
         email,
+        verify_token: verifyToken,
       });
 
       // Fire webhook if configured
@@ -198,6 +218,11 @@ export async function POST(request: NextRequest) {
     const country = request.headers.get("x-vercel-ip-country") || null;
     const city = request.headers.get("x-vercel-ip-city") || null;
 
+    // Parse UTM parameters
+    const utm_source = request.nextUrl.searchParams.get("utm_source");
+    const utm_medium = request.nextUrl.searchParams.get("utm_medium");
+    const utm_campaign = request.nextUrl.searchParams.get("utm_campaign");
+
     // Compute privacy-first session hash (daily unique, non-reversible)
     const sessionHash = await computeSessionHash(ip, userAgent, profile.id);
 
@@ -212,6 +237,9 @@ export async function POST(request: NextRequest) {
       device_type: getDeviceType(userAgent),
       browser: getBrowser(userAgent),
       session_hash: sessionHash,
+      utm_source: utm_source || null,
+      utm_medium: utm_medium || null,
+      utm_campaign: utm_campaign || null,
     });
 
     // Fire webhook for link clicks

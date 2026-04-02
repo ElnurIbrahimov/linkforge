@@ -12,6 +12,7 @@ export function SetupWizard() {
   const [error, setError] = useState("");
   const [schemaMessage, setSchemaMessage] = useState("");
   const [copied, setCopied] = useState(false);
+  const [migrationSql, setMigrationSql] = useState("");
 
   // Check database readiness on mount
   useEffect(() => {
@@ -27,6 +28,11 @@ export function SetupWizard() {
           }
         } else {
           setSchemaMessage(data.message || "Database setup required");
+          // Fetch the actual migration SQL
+          fetch("/setup/migration.sql")
+            .then((r) => r.text())
+            .then((sql) => setMigrationSql(sql))
+            .catch(() => { /* ignore */ });
           setStep("schema");
         }
       })
@@ -235,43 +241,24 @@ export function SetupWizard() {
 
             <div className="mt-4 relative">
               <pre className="max-h-48 overflow-auto rounded-lg p-4 text-[11px] font-mono leading-relaxed scrollbar-thin" style={{ background: "var(--bg)", color: "var(--text3)" }}>
-                {`-- Run this in Supabase SQL Editor
--- It creates all tables LinkForge needs
-
-CREATE TABLE IF NOT EXISTS profiles (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
-  display_name TEXT NOT NULL,
-  bio TEXT,
-  avatar_url TEXT,
-  theme TEXT DEFAULT 'midnight',
-  button_style TEXT DEFAULT 'rounded',
-  custom_css TEXT,
-  font TEXT DEFAULT 'outfit',
-  seo_title TEXT,
-  seo_description TEXT,
-  og_image_url TEXT,
-  ga_tracking_id TEXT,
-  fb_pixel_id TEXT,
-  custom_accent TEXT,
-  custom_bg TEXT,
-  show_branding BOOLEAN DEFAULT true,
-  collect_emails BOOLEAN DEFAULT false,
-  webhook_url TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);`}
+                {migrationSql || "-- Loading SQL..."}
               </pre>
               <button
                 onClick={() => {
-                  fetch("/setup/migration.sql").then(r => r.text()).then(sql => {
-                    navigator.clipboard.writeText(sql);
+                  if (migrationSql) {
+                    navigator.clipboard.writeText(migrationSql);
                     setCopied(true);
                     setTimeout(() => setCopied(false), 2000);
-                  }).catch(() => {
-                    // Fallback: copy the truncated preview
-                    setCopied(false);
-                  });
+                  } else {
+                    fetch("/setup/migration.sql").then(r => r.text()).then(sql => {
+                      setMigrationSql(sql);
+                      navigator.clipboard.writeText(sql);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }).catch(() => {
+                      setCopied(false);
+                    });
+                  }
                 }}
                 className="absolute right-2 top-2 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-all"
                 style={{ background: "var(--bg3)", color: copied ? "var(--green)" : "var(--text3)" }}

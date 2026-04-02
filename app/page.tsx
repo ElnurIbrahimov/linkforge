@@ -15,9 +15,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
   if (!profile) return { title: "LinkForge" };
 
+  const canonicalUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://linkforge.app";
+
   return {
     title: profile.seo_title || `${profile.display_name} — LinkForge`,
     description: profile.seo_description || `${profile.display_name}'s link page`,
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
       title: profile.seo_title || profile.display_name,
       description: profile.seo_description || undefined,
