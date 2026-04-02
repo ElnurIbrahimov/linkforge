@@ -44,3 +44,27 @@ describe("getBrowser", () => {
     expect(getBrowser("")).toBe("Other");
   });
 });
+
+describe("getDeviceType edge cases", () => {
+  it("handles empty user agent", () => {
+    expect(getDeviceType("")).toBe("desktop");
+  });
+
+  it("detects iPad as tablet", () => {
+    expect(getDeviceType("Mozilla/5.0 (iPad; CPU OS 15_0 like Mac OS X)")).toBe("tablet");
+  });
+
+  it("detects Android tablet with tablet keyword", () => {
+    expect(getDeviceType("Mozilla/5.0 (Linux; Android 12; Tablet SM-T870)")).toBe("tablet");
+  });
+});
+
+describe("getBrowser edge cases", () => {
+  it("handles empty user agent", () => {
+    expect(getBrowser("")).toBe("Other");
+  });
+
+  it("handles bot user agents", () => {
+    expect(getBrowser("Googlebot/2.1 (+http://www.google.com/bot.html)")).toBe("Other");
+  });
+});
