@@ -1,29 +1,25 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { getAuthProfile } from "@/lib/supabase/auth";
 import { LinksManager } from "@/components/admin/LinksManager";
+import { aggregateLinkClicks } from "@/lib/analytics";
 
 export default async function LinksPage() {
-  const supabase = await createClient();
+  const { supabase, profile } = await getAuthProfile();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [{ data: links }, { data: clickEvents }] = await Promise.all([
+    supabase
+      .from("links")
+      .select("*")
+      .eq("profile_id", profile.id)
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("analytics_events")
+      .select("link_id")
+      .eq("profile_id", profile.id)
+      .eq("event_type", "link_click")
+      .not("link_id", "is", null),
+  ]);
 
-  if (!user) redirect("/login");
+  const clickMap = Object.fromEntries(aggregateLinkClicks(clickEvents || []));
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("user_id", user.id)
-    .single();
-
-  if (!profile) return null;
-
-  const { data: links } = await supabase
-    .from("links")
-    .select("*")
-    .eq("profile_id", profile.id)
-    .order("sort_order", { ascending: true });
-
-  return <LinksManager profileId={profile.id} initialLinks={links || []} />;
+  return <LinksManager profileId={profile.id} initialLinks={links || []} clickCounts={clickMap} />;
 }

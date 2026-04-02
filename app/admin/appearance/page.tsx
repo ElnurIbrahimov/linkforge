@@ -1,23 +1,22 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { getAuthProfile } from "@/lib/supabase/auth";
 import { AppearanceEditor } from "@/components/admin/AppearanceEditor";
 
 export default async function AppearancePage() {
-  const supabase = await createClient();
+  const { supabase, profile } = await getAuthProfile();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [{ data: links }, { data: socialLinks }] = await Promise.all([
+    supabase
+      .from("links")
+      .select("*")
+      .eq("profile_id", profile.id)
+      .eq("enabled", true)
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("social_links")
+      .select("*")
+      .eq("profile_id", profile.id)
+      .order("sort_order", { ascending: true }),
+  ]);
 
-  if (!user) redirect("/login");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("user_id", user.id)
-    .single();
-
-  if (!profile) return null;
-
-  return <AppearanceEditor profile={profile} />;
+  return <AppearanceEditor profile={profile} links={links || []} socialLinks={socialLinks || []} />;
 }

@@ -1,6 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
+import { getAuthProfile } from "@/lib/supabase/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -9,26 +8,13 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("user_id", user.id)
-    .single();
-
-  if (!profile) redirect("/setup");
+  const { supabase, profile } = await getAuthProfile();
 
   const { data: links } = await supabase
     .from("links")
     .select("*")
     .eq("profile_id", profile.id)
+    .eq("enabled", true)
     .order("sort_order", { ascending: true });
 
   const { data: socialLinks } = await supabase
