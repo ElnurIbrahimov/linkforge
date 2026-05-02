@@ -32,6 +32,8 @@ export function PublicPageShell({ profile, links, socialLinks, slug, smartOrderi
         socialLinks={socialLinks}
         slug={slug}
         smartOrderingActive={smartOrderingActive}
+        segmentKey={segmentKey}
+        profileId={profile.id}
       />
     </ErrorBoundary>
   );

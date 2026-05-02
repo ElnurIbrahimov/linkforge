@@ -1,6 +1,8 @@
 "use client";
 
 import { MiniChart } from "@/components/admin/MiniChart";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Sparkles } from "lucide-react";
 
 interface Props {
   viewCount: number;
@@ -11,6 +13,7 @@ interface Props {
   devices: { desktop: number; mobile: number; tablet: number };
   clicksByLink: { id: string; title: string; icon: string; clicks: number }[];
   topReferrers: [string, number][];
+  smartOrderingEnabled?: boolean;
 }
 
 export function AnalyticsDashboard({
@@ -22,29 +25,12 @@ export function AnalyticsDashboard({
   devices,
   clicksByLink,
   topReferrers,
+  smartOrderingEnabled,
 }: Props) {
   const totalDevices = devices.desktop + devices.mobile + devices.tablet || 1;
   const topCountry = topCountries[0] ?? null;
   const topReferrer = topReferrers[0] ?? null;
   const topLink = clicksByLink[0] ?? null;
-
-  if (viewCount === 0 && clickCount === 0) {
-    return (
-      <>
-        <h1 className="mb-1 text-2xl font-bold tracking-tight">Analytics</h1>
-        <p className="mb-6 text-[13px]" style={{ color: "var(--text3)" }}>
-          Understand your audience and optimize your links
-        </p>
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed py-20 text-center" style={{ borderColor: "var(--border)" }}>
-          <div className="mb-3 text-4xl">📊</div>
-          <h3 className="mb-1 text-lg font-bold">No analytics data yet</h3>
-          <p className="text-sm" style={{ color: "var(--text3)" }}>
-            Data will appear here once visitors start viewing your page
-          </p>
-        </div>
-      </>
-    );
-  }
 
   return (
     <>
@@ -53,12 +39,18 @@ export function AnalyticsDashboard({
         Understand your audience and optimize your links
       </p>
 
-      {/* Stats */}
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard label="Page Views" value={viewCount.toLocaleString()} />
-        <StatCard label="Link Clicks" value={clickCount.toLocaleString()} />
-        <StatCard label="Unique Visitors" value={uniqueVisitors.toLocaleString()} />
-      </div>
+      {viewCount === 0 && clickCount === 0 ? (
+        <EmptyState
+          type="analytics"
+          title="No analytics data yet"
+          description="Data will appear here once visitors start viewing your page"
+        />
+      ) : (<>
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <StatCard label="Page Views" value={viewCount.toLocaleString()} />
+          <StatCard label="Link Clicks" value={clickCount.toLocaleString()} />
+          <StatCard label="Unique Visitors" value={uniqueVisitors.toLocaleString()} />
+        </div>
 
       <div className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-3">
         <InsightCard
@@ -189,6 +181,34 @@ export function AnalyticsDashboard({
           ))
         )}
       </div>
+
+      {/* Smart Ordering Insights */}
+      {smartOrderingEnabled && (
+        <div className="rounded-2xl border p-5" style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, var(--bg2)), var(--bg2))", borderColor: "color-mix(in srgb, var(--accent) 30%, var(--border))" }}>
+          <div className="flex items-center gap-2.5 mb-3">
+            <Sparkles className="h-4 w-4" style={{ color: "var(--accent)" }} strokeWidth={1.5} />
+            <h3 className="text-[15px] font-semibold">Smart Ordering</h3>
+          </div>
+          <p className="text-[13px] leading-relaxed" style={{ color: "var(--text3)" }}>
+            Smart ordering is active on your page. Links are automatically rearranged based on each visitor's device, location, and time of day to maximize click-through rates.
+          </p>
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            <div className="rounded-xl border p-3 text-center" style={{ background: "var(--bg)", borderColor: "var(--border)" }}>
+              <div className="text-lg font-bold" style={{ color: "var(--accent)" }}>{Math.round(clickCount / Math.max(viewCount, 1) * 100)}%</div>
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--text3)" }}>CTR</div>
+            </div>
+            <div className="rounded-xl border p-3 text-center" style={{ background: "var(--bg)", borderColor: "var(--border)" }}>
+              <div className="text-lg font-bold">{clicksByLink.length > 0 ? clicksByLink[0].icon : "—"}</div>
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--text3)" }}>Top Link</div>
+            </div>
+            <div className="rounded-xl border p-3 text-center" style={{ background: "var(--bg)", borderColor: "var(--border)" }}>
+              <div className="text-lg font-bold">{topCountries.length > 0 ? topCountries[0].name : "—"}</div>
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--text3)" }}>Top Region</div>
+            </div>
+          </div>
+        </div>
+      )}
+      </>)}
     </>
   );
 }

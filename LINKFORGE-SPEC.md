@@ -4,7 +4,7 @@
 A self-hosted Linktree alternative. Users buy it once ($149), deploy to Vercel + Supabase (free tier), and own their link-in-bio page forever. No subscriptions, no branding, unlimited links.
 
 ## Tech Stack
-- **Framework:** Next.js 14+ (App Router)
+- **Framework:** Next.js 16+ (App Router)
 - **Database:** Supabase (Postgres + Auth + Storage)
 - **Styling:** Tailwind CSS
 - **Deployment:** Vercel (one-click deploy button)
@@ -223,7 +223,7 @@ The open-source Linktree alternative you actually own.
 5. Visit your site and complete the setup wizard
 
 ## Tech Stack
-Next.js 14 · Supabase · Tailwind CSS · TypeScript
+Next.js 16 · Supabase · Tailwind CSS · TypeScript
 
 ## License
 Single commercial license. Use on one domain.

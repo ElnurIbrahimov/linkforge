@@ -425,3 +425,13 @@ SELECT jsonb_build_object(
 )
 FROM counts, unique_visitors, daily, top_countries, devices, clicks_by_link, top_referrers;
 $$;
+
+-- Migration 020: RLS for request_rate_limits
+ALTER TABLE request_rate_limits ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "No direct table access" ON request_rate_limits
+  FOR ALL USING (false);
+
+-- Migration 019: smart_link_ids column
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS smart_link_ids JSONB;
+
+CREATE INDEX IF NOT EXISTS idx_profiles_smart_link_ids ON profiles USING gin (smart_link_ids) WHERE smart_link_ids IS NOT NULL;

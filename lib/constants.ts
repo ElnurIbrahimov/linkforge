@@ -20,3 +20,13 @@ export const TOP_COUNTRIES_LIMIT = 6;
 export const TOP_REFERRERS_LIMIT = 5;
 export const TOP_LINKS_LIMIT = 5;
 export const ANALYTICS_DAYS = 14;
+
+/**
+ * Sanitize a value for safe CSV output.
+ * Escapes double quotes and prefixes dangerous formula characters (=, +, -, @).
+ */
+export function csvSafe(val: string): string {
+  let s = String(val ?? "").replace(/"/g, '""');
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return `"${s}"`;
+}

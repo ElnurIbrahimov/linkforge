@@ -1,17 +1,25 @@
 import { ImageResponse } from "next/og";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createReadOnlyClient } from "@/lib/supabase/readonly";
 
 export const runtime = "nodejs";
 export const revalidate = 3600;
 
-export async function GET() {
+export async function GET(request: Request) {
   const headers = new Headers();
   headers.set("Cache-Control", "public, max-age=3600, s-maxage=86400");
-  const supabase = createAdminClient();
+
+  const url = new URL(request.url);
+  const slug = url.searchParams.get("u");
+
+  if (!slug) {
+    return new Response("Missing ?u= parameter", { status: 400 });
+  }
+
+  const supabase = createReadOnlyClient();
   const { data: profile } = await supabase
     .from("profiles")
     .select("display_name, bio, avatar_url")
-    .limit(1)
+    .eq("slug", slug)
     .single();
 
   const name = profile?.display_name || "LinkForge";

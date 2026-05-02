@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { logger } from "@/lib/logger";
 
+/**
+ * Verify email with token.
+ * Tokens expire after 7 days for security.
+ */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -19,31 +24,46 @@ export async function POST(request: NextRequest) {
     // Find the email with this token
     const { data: emailRecord, error: fetchError } = await supabase
       .from("collected_emails")
-      .select("id, email")
+      .select("id, email, verify_token_expires_at")
       .eq("verify_token", token)
       .limit(1)
       .maybeSingle();
 
     if (fetchError) {
+      logger.error("Email verification fetch failed", { error: fetchError.message });
       return NextResponse.json({ error: "Database error" }, { status: 500 });
     }
 
     if (!emailRecord) {
+      // Deliberate delay to prevent timing attacks
+      await new Promise(resolve => setTimeout(resolve, 100 + Math.random() * 200));
       return NextResponse.json({ error: "Invalid token" }, { status: 404 });
     }
 
-    // Mark as verified
+    // Check expiry
+    if (emailRecord.verify_token_expires_at) {
+      const expiresAt = new Date(emailRecord.verify_token_expires_at);
+      if (expiresAt < new Date()) {
+        logger.info("Email verification token expired");
+        return NextResponse.json({ error: "Token has expired. Please submit your email again." }, { status: 410 });
+      }
+    }
+
+    // Mark as verified (clear token and expiry)
     const { error: updateError } = await supabase
       .from("collected_emails")
-      .update({ verified: true, verify_token: null })
+      .update({ verified: true, verify_token: null, verify_token_expires_at: null })
       .eq("id", emailRecord.id);
 
     if (updateError) {
+      logger.error("Email verification update failed", { error: updateError.message });
       return NextResponse.json({ error: "Failed to verify" }, { status: 500 });
     }
 
+    logger.info("Email verified successfully", { email: emailRecord.email });
     return NextResponse.json({ ok: true, email: emailRecord.email });
   } catch (err) {
+    logger.error("Email verification error", { error: String(err) });
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

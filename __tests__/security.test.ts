@@ -1,31 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sanitizeText, isValidIp } from "../lib/security";
-
-describe("sanitizeText", () => {
-  it("strips HTML tags", () => {
-    expect(sanitizeText("<script>alert(1)</script>Hello")).toBe("alert(1)Hello");
-    expect(sanitizeText("<b>bold</b> text")).toBe("bold text");
-    expect(sanitizeText("<img src=x onerror=alert(1)>")).toBe("");
-  });
-
-  it("escapes ampersands and quotes", () => {
-    expect(sanitizeText('A & B "quoted"')).toBe("A &amp; B &quot;quoted&quot;");
-  });
-
-  it("trims whitespace", () => {
-    expect(sanitizeText("  hello  ")).toBe("hello");
-  });
-
-  it("caps length at maxLength", () => {
-    const long = "a".repeat(1000);
-    expect(sanitizeText(long, 100)).toHaveLength(100);
-    expect(sanitizeText(long)).toHaveLength(500); // default
-  });
-
-  it("handles empty string", () => {
-    expect(sanitizeText("")).toBe("");
-  });
-});
+import { isValidIp, validateUrlForSsrf, isLocalhost } from "../lib/security";
 
 describe("isValidIp", () => {
   it("accepts valid IPv4 addresses", () => {
@@ -52,5 +26,90 @@ describe("isValidIp", () => {
   it("rejects invalid IPv6 addresses", () => {
     expect(isValidIp("not:an:ip:but:has:colons:and:letters:g")).toBe(false);
     expect(isValidIp("12345")).toBe(false);
+  });
+});
+
+describe("validateUrlForSsrf", () => {
+  it("accepts valid public URLs", () => {
+    expect(validateUrlForSsrf("https://example.com")).toBe(true);
+    expect(validateUrlForSsrf("https://api.zapier.com/hooks/abc")).toBe(true);
+    expect(validateUrlForSsrf("https://hooks.slack.com/services/123")).toBe(true);
+  });
+
+  it("rejects localhost", () => {
+    expect(validateUrlForSsrf("https://localhost/path")).toBe(false);
+    expect(validateUrlForSsrf("https://127.0.0.1/path")).toBe(false);
+    expect(validateUrlForSsrf("https://127.0.0.1:8080/path")).toBe(false);
+  });
+
+  it("rejects IPv6 localhost", () => {
+    expect(validateUrlForSsrf("https://[::1]/path")).toBe(false);
+  });
+
+  it("rejects private IPv4 ranges (10.0.0.0/8)", () => {
+    expect(validateUrlForSsrf("https://10.0.0.1/path")).toBe(false);
+    expect(validateUrlForSsrf("https://10.255.255.255/path")).toBe(false);
+  });
+
+  it("rejects private IPv4 ranges (172.16.0.0/12)", () => {
+    expect(validateUrlForSsrf("https://172.16.0.1/path")).toBe(false);
+    expect(validateUrlForSsrf("https://172.20.0.1/path")).toBe(false);
+    expect(validateUrlForSsrf("https://172.31.255.255/path")).toBe(false);
+  });
+
+  it("rejects private IPv4 ranges (192.168.0.0/16)", () => {
+    expect(validateUrlForSsrf("https://192.168.0.1/path")).toBe(false);
+    expect(validateUrlForSsrf("https://192.168.255.255/path")).toBe(false);
+  });
+
+  it("rejects Docker default bridge (172.17.x.x)", () => {
+    expect(validateUrlForSsrf("https://172.17.0.1/path")).toBe(false);
+    expect(validateUrlForSsrf("https://172.17.0.5/path")).toBe(false);
+  });
+
+  it("rejects link-local addresses (169.254.x.x)", () => {
+    expect(validateUrlForSsrf("https://169.254.0.1/path")).toBe(false);
+  });
+
+  it("rejects internal TLDs", () => {
+    expect(validateUrlForSsrf("https://service.internal/path")).toBe(false);
+    expect(validateUrlForSsrf("https://service.local/path")).toBe(false);
+  });
+
+  it("rejects 0.0.0.0", () => {
+    expect(validateUrlForSsrf("https://0.0.0.0/path")).toBe(false);
+  });
+
+  it("rejects invalid URLs", () => {
+    expect(validateUrlForSsrf("not-a-url")).toBe(false);
+    expect(validateUrlForSsrf("")).toBe(false);
+  });
+
+  it("rejects non-HTTP protocols for SSRF purposes", () => {
+    expect(validateUrlForSsrf("ftp://example.com")).toBe(false);
+    expect(validateUrlForSsrf("file:///etc/passwd")).toBe(false);
+  });
+});
+
+describe("isLocalhost", () => {
+  it("detects localhost variants", () => {
+    expect(isLocalhost("localhost")).toBe(true);
+    expect(isLocalhost("127.0.0.1")).toBe(true);
+    expect(isLocalhost("127.0.0.2")).toBe(true);
+    expect(isLocalhost("0.0.0.0")).toBe(true);
+  });
+
+  it("detects IPv6 localhost", () => {
+    expect(isLocalhost("::1")).toBe(true);
+  });
+
+  it("detects link-local addresses", () => {
+    expect(isLocalhost("169.254.1.1")).toBe(true);
+    expect(isLocalhost("fe80::1")).toBe(true);
+  });
+
+  it("allows public IPs", () => {
+    expect(isLocalhost("8.8.8.8")).toBe(false);
+    expect(isLocalhost("example.com")).toBe(false);
   });
 });

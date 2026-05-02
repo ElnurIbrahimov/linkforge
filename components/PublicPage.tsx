@@ -32,6 +32,7 @@ import {
 import { getFontStack } from "@/lib/fonts";
 import { getTheme } from "@/lib/themes";
 import { sanitizeCSS } from "@/lib/sanitize";
+import { createClient } from "@/lib/supabase/client";
 import Image from "next/image";
 import type { Profile, Link, SocialLink } from "@/lib/types";
 
@@ -42,6 +43,7 @@ interface Props {
   slug?: string;
   smartOrderingActive?: boolean;
   segmentKey?: string | null;
+  profileId?: string;
 }
 
 const iconMap: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
@@ -72,16 +74,33 @@ function DynamicIcon({ name, className = "h-5 w-5" }: { name: string, className?
   return <IconComponent className={className} strokeWidth={1.5} />;
 }
 
-function VisitorCounter({ slug }: { slug?: string }) {
+function VisitorCounter({ slug, profileId }: { slug?: string; profileId?: string }) {
   const [count, setCount] = useState<number | null>(null);
 
   useEffect(() => {
-    const url = slug ? `/api/visitors?u=${encodeURIComponent(slug)}` : "/api/visitors";
-    fetch(url)
+    if (!profileId) return;
+
+    const supabase = createClient();
+
+    fetch(`/api/visitors?u=${encodeURIComponent(slug || "")}`)
       .then(r => r.json())
       .then(d => setCount(d.count))
-      .catch(() => { /* fire-and-forget */ });
-  }, [slug]);
+      .catch(() => {});
+
+    const channel = supabase
+      .channel(`visitors:${profileId}`)
+      .on("broadcast", { event: "page_view" }, () => {
+        fetch(`/api/visitors?u=${encodeURIComponent(slug || "")}`)
+          .then(r => r.json())
+          .then(d => setCount(d.count))
+          .catch(() => {});
+      })
+      .subscribe();
+
+    return () => {
+      channel.unsubscribe();
+    };
+  }, [profileId, slug]);
 
   if (!count || count < 2) return null;
 
@@ -133,10 +152,14 @@ export function PublicPage({ profile, links, socialLinks, slug, smartOrderingAct
   };
 
   const getEmbedUrl = (url: string): string | null => {
-    const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]+)/);
-    if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
+    const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/);
+    if (ytMatch && /^[a-zA-Z0-9_-]{11}$/.test(ytMatch[1])) {
+      return `https://www.youtube.com/embed/${ytMatch[1]}`;
+    }
     const spMatch = url.match(/open\.spotify\.com\/(track|album|playlist|episode)\/([a-zA-Z0-9]+)/);
-    if (spMatch) return `https://open.spotify.com/embed/${spMatch[1]}/${spMatch[2]}`;
+    if (spMatch && /^[a-zA-Z0-9]+$/.test(spMatch[2])) {
+      return `https://open.spotify.com/embed/${spMatch[1]}/${spMatch[2]}`;
+    }
     return null;
   };
 

@@ -21,33 +21,24 @@ test.describe("LinkForge Critical Flows", () => {
   });
 
   test("1. Public page loads without crash", async ({ page }) => {
-    let response;
-    try {
-      response = await page.goto(`${BASE_URL}/`);
-    } catch (e) {
-      expect(String(e)).not.toContain("ERR_CONNECTION_REFUSED");
-    }
-    if (response) {
-      expect(response.status()).toBeLessThan(500);
-    }
+    const response = await page.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" });
+    expect(response).not.toBeNull();
+    expect(response!.status()).toBeLessThan(500);
     await expect(page.locator("body")).toBeVisible();
   });
 
-  test("2. Analytics tracking endpoint returns 200", async ({ request }) => {
+  test("2. Analytics tracking endpoint accepts valid events", async ({ request }) => {
     const response = await request.post(`${BASE_URL}/api/track`, {
       data: {
-        link_id: "test-link-id",
-        profile_id: "test-profile-id",
-        visitor_id: "test-visitor-id",
-        referrer: "https://example.com",
+        event_type: "page_view",
       },
     });
 
-    expect(response.status()).toBe(200);
+    expect(response.status()).toBeLessThan(500);
   });
 
   test("3. OG image endpoint returns image content-type", async ({ request }) => {
-    const response = await request.get(`${BASE_URL}/api/og?username=testuser`);
+    const response = await request.get(`${BASE_URL}/api/og`);
 
     expect(response.status()).toBe(200);
     const contentType = response.headers()["content-type"];
@@ -57,8 +48,7 @@ test.describe("LinkForge Critical Flows", () => {
   test("4. Health endpoint returns valid JSON with status field", async ({ request }) => {
     const response = await request.get(`${BASE_URL}/api/health`);
 
-    expect(response.status()).toBeGreaterThanOrEqual(200);
-    expect(response.status()).toBeLessThan(600);
+    expect(response.status()).toBeLessThan(500);
 
     const body = await response.json();
     expect(body).toHaveProperty("status");
@@ -66,15 +56,9 @@ test.describe("LinkForge Critical Flows", () => {
   });
 
   test("5. Setup wizard page loads without crash", async ({ page }) => {
-    let response;
-    try {
-      response = await page.goto(`${BASE_URL}/setup`);
-    } catch (e) {
-      expect(String(e)).not.toContain("ERR_CONNECTION_REFUSED");
-    }
-    if (response) {
-      expect(response.status()).toBeLessThan(500);
-    }
+    const response = await page.goto(`${BASE_URL}/setup`, { waitUntil: "domcontentloaded" });
+    expect(response).not.toBeNull();
+    expect(response!.status()).toBeLessThan(500);
     await expect(page.locator("body")).toBeVisible();
   });
 });

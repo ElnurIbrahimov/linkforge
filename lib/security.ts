@@ -39,19 +39,6 @@ export function verifyCsrf(request: NextRequest): boolean {
 }
 
 /**
- * Validate and sanitize a string for safe rendering.
- * Strips any HTML tags and limits length.
- */
-export function sanitizeText(input: string, maxLength = 500): string {
-  return input
-    .replace(/<[^>]*>/g, "")
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .trim()
-    .slice(0, maxLength);
-}
-
-/**
  * Validate that an IP address is a valid IPv4 or IPv6 address.
  */
 export function isValidIp(ip: string): boolean {
@@ -91,30 +78,71 @@ export function isLocalhost(hostname: string): boolean {
 }
 
 /**
+ * Check if an IP address is in a private range.
+ * Blocks:
+ * - 10.0.0.0/8 (Class A private)
+ * - 172.16.0.0/12 (Class B private, includes Docker default 172.17.x.x)
+ * - 192.168.0.0/16 (Class C private)
+ * - 192.0.2.0/24 (TEST-NET-1 documentation)
+ * - fc00::/7 (IPv6 unique local)
+ */
+function isPrivateIp(hostname: string): boolean {
+  // IPv4 private ranges
+  if (hostname.startsWith("10.")) return true;
+  if (hostname.startsWith("172.")) {
+    const parts = hostname.split(".");
+    if (parts.length >= 2) {
+      const second = parseInt(parts[1], 10);
+      if (second >= 16 && second <= 31) return true;
+    }
+  }
+  if (hostname.startsWith("192.168.")) return true;
+  if (hostname.startsWith("192.0.2.")) return true;
+  
+  // IPv6 private range (fc00::/7)
+  if (hostname.toLowerCase().startsWith("fc") || hostname.toLowerCase().startsWith("fd")) {
+    return true;
+  }
+  
+  return false;
+}
+
+/**
  * Validate a URL for SSRF protection.
  * Returns false if the URL points to localhost or private networks.
  */
 export function validateUrlForSsrf(urlString: string): boolean {
   try {
     const url = new URL(urlString);
-    const hostname = url.hostname;
+    let hostname = url.hostname;
 
-    // Block private IP ranges
-    if (
-      hostname.startsWith("10.") ||
-      hostname.startsWith("172.16.") ||
-      hostname.startsWith("192.168.") ||
-      hostname.startsWith("127.") ||
-      hostname.startsWith("169.254.") ||
-      hostname.startsWith("0.0.0.0") ||
-      isLocalhost(hostname) ||
-      hostname.endsWith(".internal")
-    ) {
+    // Handle IPv6 bracket notation: [::1] -> ::1
+    if (hostname.startsWith("[") && hostname.endsWith("]")) {
+      hostname = hostname.slice(1, -1);
+    }
+
+    // Block non-HTTPS for webhook URLs (additional check)
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
       return false;
     }
 
     // Block localhost variants
     if (hostname === "localhost" || isLocalhost(hostname)) {
+      return false;
+    }
+
+    // Block private IP ranges
+    if (isPrivateIp(hostname)) {
+      return false;
+    }
+
+    // Block internal TLDs
+    if (hostname.endsWith(".internal") || hostname.endsWith(".local") || hostname.endsWith(".localhost")) {
+      return false;
+    }
+
+    // Block 0.0.0.0
+    if (hostname === "0.0.0.0" || hostname === "::") {
       return false;
     }
 

@@ -19,7 +19,7 @@ export default async function AnalyticsPage() {
 
   const { data: rpcMetrics, error: rpcError } = await supabase.rpc("get_analytics_metrics", {
     p_profile_id: profile.id,
-    p_window_days: 30,
+    p_window_days: ANALYTICS_DAYS,
     p_chart_days: ANALYTICS_DAYS,
     p_top_countries: TOP_COUNTRIES_LIMIT,
     p_top_referrers: TOP_REFERRERS_LIMIT,
@@ -42,13 +42,14 @@ export default async function AnalyticsPage() {
         }}
         clicksByLink={Array.isArray(metrics.clicksByLink) ? metrics.clicksByLink : []}
         topReferrers={Array.isArray(metrics.topReferrers) ? metrics.topReferrers.map((item) => [item.host, Number(item.count)] as [string, number]) : []}
+        smartOrderingEnabled={profile.smart_ordering_enabled}
       />
     );
   }
 
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const since = thirtyDaysAgo.toISOString();
+  const windowEnd = new Date();
+  windowEnd.setDate(windowEnd.getDate() - ANALYTICS_DAYS * 2);
+  const since = windowEnd.toISOString();
 
   // --- Server-side aggregation queries (fetch only needed columns) ---
 
@@ -85,6 +86,7 @@ export default async function AnalyticsPage() {
       devices={metrics.devices}
       clicksByLink={metrics.clicksByLink}
       topReferrers={metrics.topReferrers}
+      smartOrderingEnabled={profile.smart_ordering_enabled}
     />
   );
 }

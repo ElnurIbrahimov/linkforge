@@ -1,5 +1,6 @@
-import { AdminShell } from "@/components/AdminShell";
 import { getAuthProfile } from "@/lib/supabase/auth";
+import { AdminLayoutClient } from "@/components/admin/AdminLayoutClient";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 export const dynamic = "force-dynamic";
 
@@ -24,12 +25,14 @@ export default async function AdminLayout({
     .order("sort_order", { ascending: true });
 
   return (
-    <AdminShell
-      profile={profile}
-      links={links || []}
-      socialLinks={socialLinks || []}
-    >
-      {children}
-    </AdminShell>
+    <ErrorBoundary>
+      <AdminLayoutClient
+        profile={profile}
+        links={links || []}
+        socialLinks={socialLinks || []}
+      >
+        {children}
+      </AdminLayoutClient>
+    </ErrorBoundary>
   );
 }

@@ -1,13 +1,14 @@
 import { PublicPageShell } from "@/components/PublicPageShell";
 import { PageViewTracker } from "@/components/PageViewTracker";
 import type { Metadata } from "next";
+import Script from "next/script";
 import { createReadOnlyClient } from "@/lib/supabase/readonly";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDeviceType } from "@/lib/analytics";
-import { buildSegmentKey, getSmartRankedLinks } from "@/lib/smart-ordering";
+import { buildSegmentKey, getSmartRankingParams, thompsonSort } from "@/lib/smart-ordering";
 
-export const revalidate = 0;
+export const revalidate = 300;
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -60,14 +61,21 @@ export default async function SlugPage({ params }: Props) {
   const userAgent = headersList.get("user-agent") || "";
   const country = headersList.get("x-vercel-ip-country") || "*";
   const hour = new Date().getHours();
-  const segmentKey = profile?.smart_ordering_enabled
+  const smartOrderingEnabled = profile?.smart_ordering_enabled ?? false;
+  const segmentKey = smartOrderingEnabled
     ? buildSegmentKey(getDeviceType(userAgent), country, hour)
     : null;
+
+  if (smartOrderingEnabled) {
+    (await headers()).set("Cache-Control", "no-store");
+  } else {
+    (await headers()).set("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+  }
 
   const now = new Date().toISOString();
   const supabase = createReadOnlyClient();
 
-  const [linksResult, smartLinkIds] = await Promise.all([
+  const [linksResult, smartLinks] = await Promise.all([
     supabase
       .from("links")
       .select("*")
@@ -76,7 +84,7 @@ export default async function SlugPage({ params }: Props) {
       .or(`starts_at.is.null,starts_at.lte.${now}`)
       .or(`expires_at.is.null,expires_at.gte.${now}`)
       .order("sort_order", { ascending: true }),
-    segmentKey ? getSmartRankedLinks(profile.id, segmentKey) : Promise.resolve([]),
+    segmentKey ? getSmartRankingParams(profile.id, segmentKey) : Promise.resolve([]),
   ]);
 
   const { data: links, error: linksError } = linksResult;
@@ -89,7 +97,9 @@ export default async function SlugPage({ params }: Props) {
 
   let orderedLinks: typeof links = links || [];
 
-  if (smartLinkIds.length > 0) {
+  if (smartLinks.length > 0) {
+    const sampledLinks = profile?.smart_ordering_enabled ? thompsonSort(smartLinks) : smartLinks;
+    const smartLinkIds = sampledLinks.map(l => l.id);
     const idOrder = new Map(smartLinkIds.map((id, idx) => [id, idx] as [string, number]));
     const linkItems = (orderedLinks as Array<typeof orderedLinks[0] & { link_type: string }>)
       .filter((l) => l.link_type === "link");
@@ -161,9 +171,32 @@ export default async function SlugPage({ params }: Props) {
         links={orderedLinks}
         socialLinks={socialLinks || []}
         slug={slug}
-        smartOrderingActive={smartLinkIds.length > 0}
-        segmentKey={smartLinkIds.length > 0 ? segmentKey : null}
+        smartOrderingActive={smartLinks.length > 0}
+        segmentKey={smartLinks.length > 0 ? segmentKey : null}
       />
+      {profile?.ga_tracking_id && (
+        <>
+          <Script
+            src={`https://www.googletagmanager.com/gtag/js?id=${profile.ga_tracking_id}`}
+            strategy="afterInteractive"
+          />
+          <Script id="google-analytics" strategy="afterInteractive">
+            {`window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${profile.ga_tracking_id}');`}
+          </Script>
+        </>
+      )}
+      {profile?.fb_pixel_id && (
+        <>
+          <Script id="facebook-pixel" strategy="afterInteractive">
+            {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod.apply(n,arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${profile.fb_pixel_id}');fbq('track','PageView');`}
+          </Script>
+          <noscript>
+            <img height="1" width="1" style={{ display: "none" }}
+              src={`https://www.facebook.com/tr?id=${profile.fb_pixel_id}&ev=PageView&noscript=1`}
+            />
+          </noscript>
+        </>
+      )}
     </>
   );
 }

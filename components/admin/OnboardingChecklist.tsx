@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { CheckCircle2, Circle } from "lucide-react";
 
 interface Props {
   linkCount: number;
@@ -103,13 +104,16 @@ export function OnboardingChecklist({
                 </p>
               </div>
               <div
-                className="flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-[10px] font-black uppercase tracking-wide"
+                className="flex h-7 min-w-7 items-center justify-center rounded-full"
                 style={{
-                  background: step.done ? "var(--green)22" : "var(--bg3)",
-                  color: step.done ? "var(--green)" : "var(--text3)",
+                  background: step.done ? "color-mix(in srgb, var(--green) 15%, transparent)" : "var(--bg3)",
                 }}
               >
-                {step.done ? "Done" : "Next"}
+                {step.done ? (
+                  <CheckCircle2 className="h-4 w-4" style={{ color: "var(--green)" }} strokeWidth={2.5} />
+                ) : (
+                  <Circle className="h-4 w-4" style={{ color: "var(--text3)" }} strokeWidth={1.5} />
+                )}
               </div>
             </div>
 

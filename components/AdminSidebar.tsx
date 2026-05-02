@@ -51,6 +51,15 @@ const nav = [
     ) 
   },
   { 
+    href: "/admin/emails", 
+    label: "Emails", 
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect width="20" height="16" x="2" y="4" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+      </svg>
+    ) 
+  },
+  { 
     href: "/admin/settings", 
     label: "Settings", 
     icon: (
@@ -100,17 +109,29 @@ export function AdminSidebar({ displayName, mobileOpen, onCloseMobile }: Props) 
         style={{ background: "var(--bg)", borderColor: "var(--border)" }}
       >
         {/* Brand */}
-        <div className="mb-6 flex items-center gap-3 px-6 py-8">
-          <div
-            className="flex h-9 w-9 items-center justify-center rounded-xl font-black text-white shadow-lg"
-            style={{ background: "linear-gradient(135deg, var(--accent), #ec4899)" }}
+        <div className="mb-6 flex items-center justify-between px-6 py-8">
+          <div className="flex items-center gap-3">
+            <div
+              className="flex h-9 w-9 items-center justify-center rounded-xl font-black text-white shadow-lg"
+              style={{ background: "linear-gradient(135deg, var(--accent), #ec4899)" }}
+            >
+              LF
+            </div>
+            <div className="flex flex-col">
+              <span className="text-lg font-black tracking-tight">LinkForge</span>
+              <span className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-40">Pro Editor</span>
+            </div>
+          </div>
+          <button
+            onClick={onCloseMobile}
+            aria-label="Close navigation menu"
+            className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-white/10 lg:hidden"
+            style={{ color: "var(--text3)" }}
           >
-            LF
-          </div>
-          <div className="flex flex-col">
-            <span className="text-lg font-black tracking-tight">LinkForge</span>
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-40">Pro Editor</span>
-          </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" x2="6" y1="6" y2="18" /><line x1="6" x2="18" y1="6" y2="18" />
+            </svg>
+          </button>
         </div>
 
         {/* Navigation */}

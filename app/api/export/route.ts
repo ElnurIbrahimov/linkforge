@@ -1,12 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
-
-function csvSafe(val: string): string {
-  let s = String(val ?? "").replace(/"/g, '""');
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
-  return `"${s}"`;
-}
+import { csvSafe } from "@/lib/constants";
 
 export async function GET() {
   try {

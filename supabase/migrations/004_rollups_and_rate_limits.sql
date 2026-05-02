@@ -32,15 +32,12 @@ BEGIN
     );
   END IF;
 
+  -- Atomically upsert with lock: INSERT ... ON CONFLICT DO UPDATE gives us FOR UPDATE lock
   INSERT INTO request_rate_limits (key, count, window_started_at, updated_at)
   VALUES (p_key, 0, NOW(), NOW())
-  ON CONFLICT (key) DO NOTHING;
-
-  SELECT *
-  INTO current_row
-  FROM request_rate_limits
-  WHERE key = p_key
-  FOR UPDATE;
+  ON CONFLICT (key) DO UPDATE
+    SET count = request_rate_limits.count, window_started_at = request_rate_limits.window_started_at
+  RETURNING * INTO current_row;
 
   IF current_row.window_started_at + rate_window <= NOW() THEN
     UPDATE request_rate_limits

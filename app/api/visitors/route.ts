@@ -1,24 +1,31 @@
-import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { NextRequest, NextResponse } from "next/server";
+import { createReadOnlyClient } from "@/lib/supabase/readonly";
 import { logger } from "@/lib/logger";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const supabase = createAdminClient();
+    const slug = request.nextUrl.searchParams.get("u");
+    const supabase = createReadOnlyClient();
 
+    if (!slug) {
+      return NextResponse.json({ count: 0 });
+    }
+
+    const sanitizedSlug = slug.slice(0, 100).replace(/[^a-zA-Z0-9_-]/g, "");
     const { data: profile } = await supabase
       .from("profiles")
       .select("id")
-      .limit(1)
-      .single();
+      .eq("slug", sanitizedSlug)
+      .maybeSingle();
 
     if (!profile) return NextResponse.json({ count: 0 });
+    const profileId = profile.id;
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
     const { data: countData } = await supabase.rpc("count_unique_visitors", {
-      p_profile_id: profile.id,
+      p_profile_id: profileId,
       p_date: today.toISOString(),
     });
 

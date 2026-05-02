@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { computeSmartRankings } from "@/lib/smart-ordering";
+import { logger } from "@/lib/logger";
 
 const CRON_SECRET = process.env.CRON_SECRET;
 
@@ -9,35 +11,52 @@ export async function POST(request: Request) {
   }
 
   const supabase = createAdminClient();
-  const results: Record<string, number> = {};
 
-  const { data: archiveCheck } = await supabase.rpc("pg_table_exists", {
-    table_name: "analytics_events_archive",
-  });
+  // Single RPC call handles all cleanup operations with per-profile retention
+  const { data, error } = await supabase.rpc("run_daily_cleanup");
 
-  if (archiveCheck) {
-    const { data: archived } = await supabase.rpc("archive_old_analytics_events", {
-      retention_days: 90,
-    });
-    results.archived = Number(archived ?? 0);
-
-    const { data: deleted } = await supabase.rpc("cleanup_old_analytics_events", {
-      retention_days: 90,
-    });
-    results.deleted = Number(deleted ?? 0);
+  if (error) {
+    logger.error("Daily cleanup failed", { error: error.message });
+    return NextResponse.json({ error: "Cleanup failed" }, { status: 500 });
   }
 
-  const { data: rateLimitsDeleted } = await supabase
-    .from("request_rate_limits")
-    .delete()
-    .lt("updated_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
-  results.rateLimitsDeleted = Array.isArray(rateLimitsDeleted) ? rateLimitsDeleted.length : 0;
+  // Pre-compute smart ordering for all profiles with it enabled
+  let smartOrderingsComputed = 0;
+  try {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("smart_ordering_enabled", true);
 
-  const { data: webhooksDeleted } = await supabase
-    .from("webhook_queue")
-    .delete()
-    .gte("attempts", 5);
-  results.webhooksDeleted = Array.isArray(webhooksDeleted) ? webhooksDeleted.length : 0;
+    if (profiles && profiles.length > 0) {
+      for (const p of profiles) {
+        try {
+          const result = await computeSmartRankings(p.id);
+          if (result && typeof result === "object" && 'link_ids' in (result as Record<string, unknown>)) {
+            await supabase
+              .from("profiles")
+              .update({ smart_link_ids: (result as { link_ids: string[] }).link_ids })
+              .eq("id", p.id);
+            smartOrderingsComputed++;
+          }
+        } catch (err) {
+          logger.warn("Smart ranking computation failed for profile", { profileId: p.id, error: String(err) });
+        }
+      }
+    }
+  } catch (err) {
+    logger.error("Smart ordering batch failed", { error: String(err) });
+  }
 
-  return NextResponse.json({ ok: true, results });
+  logger.info("Daily cleanup completed", { results: data });
+
+  return NextResponse.json({ 
+    ok: true, 
+    results: {
+      analytics_purged: data?.analytics_purged ?? 0,
+      webhooks_deleted: data?.webhooks_deleted ?? 0,
+      rate_limits_deleted: data?.rate_limits_deleted ?? 0,
+      smart_orderings_computed: smartOrderingsComputed,
+    }
+  });
 }

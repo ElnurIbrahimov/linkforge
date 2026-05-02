@@ -1,7 +1,18 @@
 "use client";
 
+import { motion, Variants } from "framer-motion";
+import { Eye, Pointer, LineChart } from "lucide-react";
 import { MiniChart } from "@/components/admin/MiniChart";
 import { OnboardingChecklist } from "@/components/admin/OnboardingChecklist";
+import { CausalInsights } from "@/components/admin/CausalInsights";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardDescription,
+} from "@/components/ui/Card";
+import { cn } from "@/lib/utils";
 
 interface Props {
   viewCount: number;
@@ -20,6 +31,22 @@ interface Props {
   };
 }
 
+const containerVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.1 },
+  },
+};
+
+const itemVariants: Variants = {
+  hidden: { opacity: 0, y: 20 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring" as const, stiffness: 300, damping: 24 },
+  },
+};
 export function DashboardContent({
   viewCount,
   clickCount,
@@ -31,7 +58,7 @@ export function DashboardContent({
   topLinks,
   onboarding,
 }: Props) {
-  const bestDay = dailyData.length > 0 ? Math.max(...dailyData) : 0;
+  const bestDay = dailyData.length > 0 ? dailyData.reduce((a, b) => a > b ? a : b, 0) : 0;
   const topLink = topLinks[0] ?? null;
 
   return (
@@ -42,50 +69,45 @@ export function DashboardContent({
         <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
           Overview
         </h1>
-        <p className="text-[14px] font-medium" style={{ color: "var(--text3)" }}>
+        <p className="text-sm font-medium text-muted-foreground">
           Real-time insights for your LinkForge profile.
         </p>
       </div>
 
       {/* Stats Grid */}
-      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+        className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3"
+      >
         <StatCard
           label="Page Views"
           value={viewCount.toLocaleString()}
           change={viewChange}
-          icon={(
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-          )}
+          icon={Eye}
         />
         <StatCard
           label="Link Clicks"
           value={clickCount.toLocaleString()}
           change={clickChange}
-          icon={(
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-            </svg>
-          )}
+          icon={Pointer}
         />
         <StatCard
           label="Conversion Rate"
           value={`${ctr}%`}
           change={ctrChange}
           suffix="%"
-          icon={(
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="m22 2-7 20-4-9-9-4Z" />
-              <path d="M22 2 11 13" />
-            </svg>
-          )}
+          icon={LineChart}
         />
-      </div>
+      </motion.div>
 
-      <div className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+        className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-3"
+      >
         <SummaryCard
           eyebrow="Peak Day"
           value={bestDay > 0 ? `${bestDay}` : "No traffic yet"}
@@ -101,77 +123,103 @@ export function DashboardContent({
           value={`${ctr}% CTR`}
           detail={parseFloat(ctr) >= 10 ? "Strong clickthrough. Your visitors are engaging." : "Good candidate for testing titles, order, or thumbnails."}
         />
-      </div>
+      </motion.div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+        className="grid grid-cols-1 gap-6 lg:grid-cols-2"
+      >
         {/* Chart Card */}
-        <div className="group relative overflow-hidden rounded-2xl border p-6 transition-all hover:border-[var(--accent)]/50"
-             style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
-          <div className="absolute top-0 right-0 h-32 w-32 bg-[var(--accent)]/5 blur-[60px]" />
-          <div className="relative z-10">
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold">Audience Traffic</h3>
-                <p className="text-xs opacity-50">Visualizing your growth over time</p>
-              </div>
-              <div className="flex gap-1 rounded-lg bg-black/20 p-1">
-                <span className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white shadow-lg">
-                  14D
-                </span>
-              </div>
+        <motion.div variants={itemVariants} className="h-full">
+          <Card className="group relative overflow-hidden transition-all hover:border-accent/50 h-full border-border bg-card">
+            <div className="absolute top-0 right-0 h-32 w-32 bg-accent/5 blur-[60px]" />
+            <div className="relative z-10 flex flex-col h-full">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div className="flex flex-col gap-1">
+                  <CardTitle className="text-lg font-bold">Audience Traffic</CardTitle>
+                  <CardDescription className="text-xs opacity-50">Visualizing your growth over time</CardDescription>
+                </div>
+                <div className="flex gap-1 rounded-lg bg-black/20 p-1">
+                  <span className="rounded-md bg-accent px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-black shadow-lg">
+                    14D
+                  </span>
+                </div>
+              </CardHeader>
+              <CardContent className="flex-1 pt-4">
+                <div className="h-[120px] w-full">
+                  <MiniChart data={dailyData} color="var(--accent)" height={120} showTooltip />
+                </div>
+              </CardContent>
             </div>
-            <div className="h-[120px] w-full pt-4">
-              <MiniChart data={dailyData} color="var(--accent)" height={120} showTooltip />
-            </div>
-          </div>
-        </div>
+          </Card>
+        </motion.div>
 
         {/* Top Links Card */}
-        <div className="group relative overflow-hidden rounded-2xl border p-6 transition-all hover:border-[var(--accent)]/50"
-             style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
-          <div className="absolute top-0 right-0 h-32 w-32 bg-fuchsia-500/5 blur-[60px]" />
-          <div className="relative z-10">
-            <h3 className="mb-1 text-lg font-bold">Top Performing Links</h3>
-            <p className="mb-6 text-xs opacity-50">Which links get the most engagement</p>
+        <motion.div variants={itemVariants} className="h-full">
+          <Card className="group relative overflow-hidden transition-all hover:border-accent/50 h-full border-border bg-card">
+            <div className="absolute top-0 right-0 h-32 w-32 bg-fuchsia-500/5 blur-[60px]" />
+            <div className="relative z-10 flex flex-col h-full">
+              <CardHeader className="pb-2">
+                <CardTitle className="mb-1 text-lg font-bold">Top Performing Links</CardTitle>
+                <CardDescription className="mb-4 text-xs opacity-50">Which links get the most engagement</CardDescription>
+              </CardHeader>
+              <CardContent className="flex-1">
+                {topLinks.length === 0 ? (
+                  <div className="flex h-[120px] flex-col items-center justify-center rounded-xl bg-black/10 text-sm italic opacity-40">
+                    No engagement data yet
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {topLinks.map((link, idx) => {
+                      const maxClicks = topLinks.reduce((a, b) => a > b.clicks ? a : b.clicks, 0);
+                      const percent = maxClicks > 0 ? (link.clicks / maxClicks) * 100 : 0;
 
-            {topLinks.length === 0 ? (
-              <div className="flex h-[120px] flex-col items-center justify-center rounded-xl bg-black/10 text-sm italic opacity-40">
-                No engagement data yet
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {topLinks.map((link, idx) => {
-                  const maxClicks = Math.max(...topLinks.map(l => l.clicks));
-                  const percent = maxClicks > 0 ? (link.clicks / maxClicks) * 100 : 0;
+                      return (
+                        <div key={link.id} className="relative flex flex-col gap-1.5 p-2 transition-all hover:bg-white/5 rounded-lg group/link">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <span className="text-lg">{link.icon}</span>
+                              <span className="text-[14px] font-bold truncate max-w-[150px] sm:max-w-none">{link.title}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[13px] font-black tracking-tight text-accent">
+                                {link.clicks.toLocaleString()}
+                              </span>
+                              <span className="text-[10px] uppercase font-bold opacity-30">clicks</span>
+                            </div>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/20">
+                            <motion.div
+                              className="h-full bg-gradient-to-r from-accent to-fuchsia-500"
+                              initial={{ width: 0 }}
+                              animate={{ width: `${percent}%` }}
+                              transition={{ duration: 1, delay: idx * 0.1, ease: "easeOut" }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </div>
+          </Card>
+        </motion.div>
+      </motion.div>
 
-                  return (
-                    <div key={link.id} className="relative flex flex-col gap-1.5 p-2 transition-all hover:bg-white/5 rounded-lg group/link">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-lg">{link.icon}</span>
-                          <span className="text-[14px] font-bold truncate max-w-[150px] sm:max-w-none">{link.title}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[13px] font-black tracking-tight" style={{ color: "var(--accent)" }}>
-                            {link.clicks.toLocaleString()}
-                          </span>
-                          <span className="text-[10px] uppercase font-bold opacity-30">clicks</span>
-                        </div>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/20">
-                        <div
-                          className="h-full bg-gradient-to-r from-[var(--accent)] to-fuchsia-500 transition-all duration-1000"
-                          style={{ width: `${percent}%`, transitionDelay: `${idx * 100}ms` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      {/* Causal Insights Card */}
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+        className="mt-6"
+      >
+        <motion.div variants={itemVariants}>
+          <CausalInsights />
+        </motion.div>
+      </motion.div>
     </div>
   );
 }
@@ -186,15 +234,21 @@ function SummaryCard({
   detail: string;
 }) {
   return (
-    <div className="rounded-2xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
-      <div className="text-[11px] font-bold uppercase tracking-[1.5px]" style={{ color: "var(--text3)" }}>
-        {eyebrow}
-      </div>
-      <div className="mt-2 text-lg font-black tracking-tight">{value}</div>
-      <p className="mt-2 text-[13px] leading-relaxed" style={{ color: "var(--text3)" }}>
-        {detail}
-      </p>
-    </div>
+    <motion.div variants={itemVariants} className="h-full">
+      <Card className="h-full border-border bg-card">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-[11px] font-bold uppercase tracking-[1.5px] text-muted-foreground">
+            {eyebrow}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-lg font-black tracking-tight">{value}</div>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+            {detail}
+          </p>
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }
 
@@ -203,41 +257,45 @@ function StatCard({
   value,
   change,
   suffix,
-  icon,
+  icon: Icon,
 }: {
   label: string;
   value: string;
   change: string | null;
   suffix?: string;
-  icon: React.ReactNode;
+  icon: React.ElementType;
 }) {
   const isPositive = change !== null && parseFloat(change) >= 0;
   return (
-    <div className="group relative overflow-hidden rounded-2xl border p-6 transition-all hover:border-[var(--accent)]/40 hover:shadow-2xl hover:shadow-[var(--accent)]/5"
-         style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
-      <div className="absolute -right-4 -top-4 h-16 w-16 opacity-10 transition-transform duration-500 group-hover:scale-110 group-hover:opacity-20">
-        {icon}
-      </div>
+    <motion.div variants={itemVariants} className="h-full">
+      <Card className="group relative overflow-hidden transition-all hover:border-accent/40 hover:shadow-2xl hover:shadow-accent/5 h-full border-border bg-card">
+        <div className="absolute -right-4 -top-4 h-16 w-16 opacity-10 transition-transform duration-500 group-hover:scale-110 group-hover:opacity-20 text-accent">
+          <Icon className="w-full h-full" />
+        </div>
 
-      <div className="relative z-10">
-        <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[1.5px]" style={{ color: "var(--text3)" }}>
-          {icon}
-          {label}
-        </div>
-        <div className="flex items-end gap-3">
-          <div className="text-[32px] font-black tracking-tighter sm:text-[40px] leading-none">{value}</div>
-          {change !== null && (
-            <div className="mb-1 flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider"
-                 style={{
-                   background: isPositive ? "var(--green)22" : "var(--red)22",
-                   color: isPositive ? "var(--green)" : "var(--red)"
-                 }}>
-              {isPositive ? "\u2191" : "\u2193"} {Math.abs(parseFloat(change))}
-              {suffix || "%"}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[1.5px] text-muted-foreground">
+            <Icon className="h-4 w-4" />
+            {label}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-end gap-3">
+            <div className="text-[32px] font-black tracking-tighter sm:text-[40px] leading-none">{value}</div>
+            {change !== null && (
+              <div className={cn(
+                "mb-1 flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider",
+                isPositive 
+                  ? "bg-emerald-500/15 text-emerald-500" 
+                  : "bg-red-500/15 text-red-500"
+              )}>
+                {isPositive ? "\u2191" : "\u2193"} {Math.abs(parseFloat(change))}
+                {suffix}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }

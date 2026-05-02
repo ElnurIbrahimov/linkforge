@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { getFontStack } from "@/lib/fonts";
@@ -21,6 +21,7 @@ export function AppearanceEditor({ profile: initialProfile, links, socialLinks }
   const [profile, setProfile] = useState(initialProfile);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const colorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
   const supabase = createClient();
 
@@ -46,6 +47,19 @@ export function AppearanceEditor({ profile: initialProfile, links, socialLinks }
     setTimeout(() => setSaved(false), 2000);
     router.refresh();
   };
+
+  const debouncedColorSave = (field: "custom_accent" | "custom_bg", value: string | null) => {
+    if (colorTimerRef.current) clearTimeout(colorTimerRef.current);
+    colorTimerRef.current = setTimeout(() => {
+      save({ [field]: value });
+    }, 500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (colorTimerRef.current) clearTimeout(colorTimerRef.current);
+    };
+  }, []);
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -196,6 +210,10 @@ export function AppearanceEditor({ profile: initialProfile, links, socialLinks }
         {/* Custom CSS */}
         <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
         <h3 className="mb-3.5 text-[15px] font-semibold">Custom CSS</h3>
+        <div className="mb-2 rounded-lg px-3 py-2 text-[11px] leading-relaxed" style={{ background: "var(--accent)10", color: "var(--accent)" }}>
+          Custom CSS is sanitized for safety. Only layout, typography, and color properties are allowed.
+          JavaScript, external URLs, and positioning overrides are blocked.
+        </div>
         <div className="mb-1.5 flex items-center justify-end">
           <span className="text-[10px]" style={{ color: "var(--text3)" }}>
             {(profile.custom_css || "").length.toLocaleString()} / 5,000
@@ -251,24 +269,20 @@ export function AppearanceEditor({ profile: initialProfile, links, socialLinks }
               color={profile.custom_accent || getTheme(profile.theme).accent}
               onChange={(color) => {
                 setProfile({ ...profile, custom_accent: color });
+                debouncedColorSave("custom_accent", color);
               }}
               style={{ width: "100%", height: 120 }}
             />
             <div className="mt-2 flex gap-2">
               <input
                 value={profile.custom_accent || getTheme(profile.theme).accent}
-                onChange={(e) => setProfile({ ...profile, custom_accent: e.target.value })}
-                onBlur={() => save({ custom_accent: profile.custom_accent })}
+                onChange={(e) => {
+                  setProfile({ ...profile, custom_accent: e.target.value });
+                  debouncedColorSave("custom_accent", e.target.value);
+                }}
                 className="w-full rounded-lg border px-2 py-1.5 font-mono text-xs"
                 style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
               />
-              <button
-                onClick={() => save({ custom_accent: profile.custom_accent })}
-                className="rounded-lg px-3 py-1.5 text-xs font-medium text-white"
-                style={{ background: "var(--accent)" }}
-              >
-                Apply
-              </button>
               <button
                 onClick={() => save({ custom_accent: null })}
                 className="whitespace-nowrap rounded-lg border px-2 py-1.5 text-[10px]"
@@ -287,24 +301,20 @@ export function AppearanceEditor({ profile: initialProfile, links, socialLinks }
               color={profile.custom_bg || getTheme(profile.theme).bg}
               onChange={(color) => {
                 setProfile({ ...profile, custom_bg: color });
+                debouncedColorSave("custom_bg", color);
               }}
               style={{ width: "100%", height: 120 }}
             />
             <div className="mt-2 flex gap-2">
               <input
                 value={profile.custom_bg || getTheme(profile.theme).bg}
-                onChange={(e) => setProfile({ ...profile, custom_bg: e.target.value })}
-                onBlur={() => save({ custom_bg: profile.custom_bg })}
+                onChange={(e) => {
+                  setProfile({ ...profile, custom_bg: e.target.value });
+                  debouncedColorSave("custom_bg", e.target.value);
+                }}
                 className="w-full rounded-lg border px-2 py-1.5 font-mono text-xs"
                 style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
               />
-              <button
-                onClick={() => save({ custom_bg: profile.custom_bg })}
-                className="rounded-lg px-3 py-1.5 text-xs font-medium text-white"
-                style={{ background: "var(--accent)" }}
-              >
-                Apply
-              </button>
               <button
                 onClick={() => save({ custom_bg: null })}
                 className="whitespace-nowrap rounded-lg border px-2 py-1.5 text-[10px]"
@@ -315,6 +325,73 @@ export function AppearanceEditor({ profile: initialProfile, links, socialLinks }
             </div>
           </div>
         </div>
+        </div>
+
+        {/* OG Image */}
+        <div className="mb-4 rounded-xl border p-5" style={{ background: "var(--bg2)", borderColor: "var(--border)" }}>
+          <h3 className="mb-3.5 text-[15px] font-semibold">Custom OG Image</h3>
+          <p className="mb-3 text-xs" style={{ color: "var(--text3)" }}>
+            This image appears when your link is shared on social media. Recommended size: 1200×630px.
+          </p>
+          <div className="mb-3">
+            {profile.og_image_url ? (
+              <div className="relative inline-block">
+                <img
+                  src={profile.og_image_url}
+                  alt="Current OG Image"
+                  className="h-auto w-full max-w-[280px] rounded-lg border"
+                  style={{ borderColor: "var(--border)" }}
+                />
+              </div>
+            ) : (
+              <div
+                className="flex h-32 w-full items-center justify-center rounded-lg border border-dashed"
+                style={{ borderColor: "var(--border)" }}
+              >
+                <span className="text-sm" style={{ color: "var(--text3)" }}>
+                  No custom OG image set
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <label className="cursor-pointer rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors hover:border-[var(--text3)]" style={{ borderColor: "var(--border)", color: "var(--text2)" }}>
+              {profile.og_image_url ? "Replace Image" : "Upload Image"}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > MAX_UPLOAD_SIZE) { alert("Max file size is 5MB"); return; }
+                  if (!file.type.startsWith("image/")) { alert("Only image files allowed"); return; }
+                  const ext = file.name.split(".").pop()?.toLowerCase();
+                  if (!ext || !ALLOWED_IMAGE_EXTENSIONS.includes(ext)) { alert("Unsupported image format. Use jpg, png, or webp."); return; }
+                  const path = `og-images/${profile.id}/og.png`;
+                  const { error } = await supabase.storage
+                    .from("og-images")
+                    .upload(path, file, { upsert: true });
+                  if (error) { alert("Failed to upload: " + error.message); return; }
+                  const { data: urlData } = supabase.storage.from("og-images").getPublicUrl(path);
+                  save({ og_image_url: urlData.publicUrl });
+                }}
+              />
+            </label>
+            {profile.og_image_url && (
+              <button
+                onClick={async () => {
+                  const path = `og-images/${profile.id}/og.png`;
+                  await supabase.storage.from("og-images").remove([path]);
+                  save({ og_image_url: null });
+                }}
+                className="rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors hover:border-red-500"
+                style={{ borderColor: "var(--border)", color: "var(--text2)" }}
+              >
+                Remove
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

@@ -34,17 +34,30 @@ const nextConfig: NextConfig = {
             value: "on",
           },
           {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+          {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' https://www.googletagmanager.com https://connect.facebook.net",
-              "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https:",
-              "font-src 'self' data:",
-              "connect-src 'self' https://*.supabase.co https://www.google-analytics.com https://api.qrserver.com",
-              "frame-src 'self' https://www.youtube.com https://open.spotify.com",
+              // Scripts: self for app code, GTM/Facebook for analytics
+              // 'strict-dynamic' allows nonce-less scripts loaded by trusted scripts
+              "script-src 'self' 'strict-dynamic' https://www.googletagmanager.com https://connect.facebook.net",
+              // Styles: unsafe-inline required for Tailwind + component styles
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+              // Images: self + Supabase storage + data URIs for inline + any HTTPS for user content
+              "img-src 'self' data: blob: https://*.supabase.co https://*.public.storage https:",
+              // Fonts: self + Google Fonts
+              "font-src 'self' data: https://fonts.gstatic.com",
+              // Connect: Supabase + analytics APIs only
+              "connect-src 'self' https://*.supabase.co https://www.google-analytics.com https://analytics.google.com https://api.qrserver.com",
+              // Frames: YouTube/Spotify embeds only
+              "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com",
               "object-src 'none'",
               "base-uri 'self'",
+              "form-action 'self'",
+              "frame-ancestors 'none'",
             ].join("; "),
           },
         ],

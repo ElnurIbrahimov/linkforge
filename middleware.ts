@@ -2,7 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export default async function middleware(request: NextRequest) {
+  const requestId = crypto.randomUUID();
   let supabaseResponse = NextResponse.next({ request });
+  supabaseResponse.headers.set("x-request-id", requestId);
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -24,21 +26,26 @@ export default async function middleware(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   const path = request.nextUrl.pathname;
+  const isAdminPath = path.startsWith("/admin");
+  const isLoginPath = path === "/login";
+  const isSetupPath = path === "/setup";
+  const isApiPath = path.startsWith("/api");
 
-  // Protect admin routes
-  if (path.startsWith("/admin") && !user) {
+  if (!isAdminPath && !isLoginPath && !isSetupPath && !isApiPath) {
+    return supabaseResponse;
+  }
+
+  const { data } = await supabase.auth.getUser();
+  const user = data.user;
+
+  if (isAdminPath && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
-  // Redirect logged-in users away from login
-  if (path === "/login" && user) {
+  if (isLoginPath && user) {
     const url = request.nextUrl.clone();
     url.pathname = "/admin";
     return NextResponse.redirect(url);
@@ -48,5 +55,5 @@ export default async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/login", "/setup"],
+  matcher: ["/admin/:path*", "/login", "/setup", "/api/:path*"],
 };

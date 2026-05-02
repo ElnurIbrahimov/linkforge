@@ -1,7 +1,7 @@
 // ── Discriminated union types ──────────────────────────────────────────
 export type ThemeId = "midnight" | "sunrise" | "ocean" | "forest" | "noir" | "cream" | "glass" | "aurora" | "sunset-blaze" | "cyberpunk";
 export type ButtonStyle = "rounded" | "pill" | "square" | "outline";
-export type LinkType = "link" | "header" | "embed";
+export type LinkType = "link" | "header" | "embed" | "countdown";
 export type FontId = "outfit" | "inter" | "dm-sans" | "space-grotesk" | "plus-jakarta";
 export type SocialPlatformId = "twitter" | "instagram" | "youtube" | "linkedin" | "tiktok" | "github" | "discord" | "twitch" | "spotify" | "email";
 export type EventType = "page_view" | "link_click" | "email_collect";
@@ -11,6 +11,7 @@ export interface Profile {
   id: string;
   user_id: string;
   display_name: string;
+  slug: string;
   bio: string | null;
   avatar_url: string | null;
   theme: ThemeId;
@@ -27,6 +28,9 @@ export interface Profile {
   show_branding: boolean;
   collect_emails: boolean;
   webhook_url: string | null;
+  retention_days: number;
+  smart_ordering_enabled: boolean;
+  smart_link_ids: string[] | null;
   created_at: string;
   updated_at: string;
 }
@@ -73,6 +77,7 @@ export interface CollectedEmail {
   email: string;
   verified: boolean;
   verify_token: string | null;
+  verify_token_expires_at: string | null;
   created_at: string;
 }
 

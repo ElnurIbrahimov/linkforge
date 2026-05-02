@@ -16,7 +16,7 @@ export async function GET() {
       return NextResponse.json({
         ready: false,
         step: "env",
-        message: "Supabase environment variables are missing. Add NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY in your Vercel project settings.",
+        message: "Missing server configuration. Set SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_KEY in your environment.",
       });
     }
 

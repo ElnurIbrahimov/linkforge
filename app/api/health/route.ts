@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createReadOnlyClient } from "@/lib/supabase/readonly";
 import { logger } from "@/lib/logger";
 
 /**
@@ -8,13 +8,9 @@ import { logger } from "@/lib/logger";
  * Returns only public status; detailed errors logged server-side.
  */
 export async function GET() {
-  const start = Date.now();
-
   try {
-    const supabase = createAdminClient();
+    const supabase = createReadOnlyClient();
     const { error } = await supabase.from("profiles").select("id").limit(1);
-
-    const latency = Date.now() - start;
 
     if (error) {
       logger.error("Health check failed: database error", { error: error.message });

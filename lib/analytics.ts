@@ -13,6 +13,18 @@ export function getBrowser(userAgent: string): string {
   return "Other";
 }
 
+export function aggregateLinkClicks(
+  events: Array<{ link_id: string | null }>
+): Map<string, number> {
+  const clickMap = new Map<string, number>();
+  for (const event of events) {
+    if (event.link_id) {
+      clickMap.set(event.link_id, (clickMap.get(event.link_id) || 0) + 1);
+    }
+  }
+  return clickMap;
+}
+
 interface AnalyticsEventRow {
   event_type: string;
   link_id: string | null;

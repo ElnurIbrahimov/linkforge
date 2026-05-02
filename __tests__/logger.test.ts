@@ -36,4 +36,22 @@ describe("logger", () => {
     expect(output).toContain("key");
     expect(output).toContain("value");
   });
+
+  it("withRequestId propagates request ID through async context", () => {
+    const spy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const result = logger.withRequestId("req-123", () => {
+      return logger.getRequestId();
+    });
+    expect(result).toBe("req-123");
+  });
+
+  it("withRequestId cleans up after context ends", () => {
+    logger.withRequestId("req-456", () => {
+      expect(logger.getRequestId()).toBe("req-456");
+    });
+    const result = logger.withRequestId("req-789", () => {
+      return logger.getRequestId();
+    });
+    expect(result).toBe("req-789");
+  });
 });

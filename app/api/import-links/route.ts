@@ -1,19 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { validateLinkUrl } from "@/lib/sanitize";
-import { verifyCsrf, validateUrlForSsrf } from "@/lib/security";
+import { validateUrlForSsrf } from "@/lib/security";
+import { RATE_LIMIT, RATE_WINDOW_MS } from "@/lib/constants";
 import { logger } from "@/lib/logger";
 
 export async function POST(request: NextRequest) {
   try {
+    const forwarded = request.headers.get("x-forwarded-for");
+    const ip = forwarded?.split(",")[0]?.trim() || "unknown";
+    const rateKey = ip !== "unknown" ? `import:ip:${ip}` : `import:ua:${(request.headers.get("user-agent") || "").slice(0, 60)}`;
+
+    const adminClient = createAdminClient();
+    const { data: rateResult } = await adminClient.rpc("consume_request_rate_limit", {
+      p_key: rateKey,
+      p_limit: 10,
+      p_window_ms: RATE_WINDOW_MS,
+    });
+
+    if (rateResult?.allowed === false) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
+
     const contentLength = parseInt(request.headers.get("content-length") || "0");
     if (contentLength > 1024) {
       return NextResponse.json({ error: "Payload too large" }, { status: 413 });
-    }
-
-    // CSRF protection — verify same-origin
-    if (!verifyCsrf(request)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const supabase = await createClient();

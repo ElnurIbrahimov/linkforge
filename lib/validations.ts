@@ -17,7 +17,7 @@ export const zThemeId = z.enum([
 
 export const zButtonStyle = z.enum(["rounded", "pill", "square", "outline"]);
 
-export const zLinkType = z.enum(["link", "header", "embed"]);
+export const zLinkType = z.enum(["link", "header", "embed", "countdown"]);
 
 export const zFontId = z.enum([
   "outfit",
@@ -30,29 +30,36 @@ export const zFontId = z.enum([
 export const zEventType = z.enum(["page_view", "link_click", "email_collect"]);
 
 export const zProfileUpdate = z.object({
-  display_name: z.string().max(75, "Display name must be 75 characters or less"),
-  bio: z.string().max(160, "Bio must be 160 characters or less").nullable(),
-  custom_css: z.string().max(5000, "Custom CSS must be 5000 characters or less").nullable(),
+  display_name: z.string().max(75, "Display name must be 75 characters or less").optional(),
+  bio: z.string().max(160, "Bio must be 160 characters or less").nullable().optional(),
+  custom_css: z.string().max(5000, "Custom CSS must be 5000 characters or less").nullable().optional(),
   theme: zThemeId.optional(),
   button_style: zButtonStyle.optional(),
   font: zFontId.optional(),
-  seo_title: z.string().max(100, "SEO title must be 100 characters or less").nullable(),
-  seo_description: z.string().max(160, "SEO description must be 160 characters or less").nullable(),
-  custom_accent: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Accent must be a valid hex color").nullable(),
-  custom_bg: z.string().max(500, "Custom background must be 500 characters or less").nullable(),
+  seo_title: z.string().max(100, "SEO title must be 100 characters or less").nullable().optional(),
+  seo_description: z.string().max(160, "SEO description must be 160 characters or less").nullable().optional(),
+  custom_accent: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Accent must be a valid hex color").nullable().optional(),
+  custom_bg: z.string().max(500, "Custom background must be 500 characters or less").nullable().optional(),
   show_branding: z.boolean().optional(),
   collect_emails: z.boolean().optional(),
+  smart_ordering_enabled: z.boolean().optional(),
+  retention_days: z.number().int().min(30, "Retention must be at least 30 days").max(3650, "Retention must be at most 10 years").optional(),
   webhook_url: z.string()
     .url("Invalid webhook URL")
     .regex(/^https:\/\//, "Webhook URL must use HTTPS")
     .max(500, "Webhook URL must be 500 characters or less")
     .nullable()
     .optional(),
+  ga_tracking_id: z.string().regex(/^G-[A-Z0-9]+$/i, "Invalid GA ID format").nullable().optional(),
+  fb_pixel_id: z.string().regex(/^\d+$/, "Invalid FB Pixel ID format").nullable().optional(),
 });
 
 export const zLink = z.object({
   title: z.string().min(1, "Title is required").max(100, "Title must be 100 characters or less"),
-  url: z.string().url("Invalid URL").max(500, "URL must be 500 characters or less"),
+  url: z.string().min(1, "URL is required").max(500, "URL must be 500 characters or less").refine(
+    (v) => v === "#" || (() => { try { new URL(v); return true; } catch { return false; } })(),
+    { message: "Invalid URL" }
+  ),
   icon: z.string().max(50, "Icon must be 50 characters or less").default("🔗"),
   link_type: zLinkType.default("link"),
   enabled: z.boolean().default(true),
@@ -61,6 +68,10 @@ export const zLink = z.object({
 });
 
 export const zLinkUpdate = zLink.partial();
+
+export const zLinkPatch = zLink
+  .partial()
+  .strict("Unknown fields are not allowed");
 
 export const zTrackEvent = z.object({
   event_type: zEventType,

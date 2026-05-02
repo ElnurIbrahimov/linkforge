@@ -14,6 +14,9 @@ export function SetupWizard() {
   const [copied, setCopied] = useState(false);
   const [migrationSql, setMigrationSql] = useState("");
 
+  const router = useRouter();
+  const supabase = createClient();
+
   // Check database readiness on mount
   useEffect(() => {
     fetch("/api/setup/check")
@@ -21,14 +24,12 @@ export function SetupWizard() {
       .then((data) => {
         if (data.ready) {
           if (data.hasProfile) {
-            // Already set up — redirect to admin
-            window.location.href = "/admin";
+            router.push("/admin");
           } else {
             setStep("account");
           }
         } else {
           setSchemaMessage(data.message || "Database setup required");
-          // Fetch the actual migration SQL
           fetch("/setup/migration.sql")
             .then((r) => r.text())
             .then((sql) => setMigrationSql(sql))
@@ -36,10 +37,8 @@ export function SetupWizard() {
           setStep("schema");
         }
       })
-      .catch(() => setStep("account")); // Fallback: try anyway
-  }, []);
-  const router = useRouter();
-  const supabase = createClient();
+      .catch(() => setStep("account"));
+}, []);
 
   // Account
   const [email, setEmail] = useState("");

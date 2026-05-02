@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { SOCIAL_PLATFORMS } from "@/lib/types";
 import type { SocialLink } from "@/lib/types";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 interface Props {
   profileId: string;
@@ -31,10 +32,8 @@ export function SocialsManager({ profileId, initialSocialLinks }: Props) {
     const ordered = updatedSocials.map((s, i) => ({ ...s, sort_order: i }));
     setSocials(ordered);
     try {
-      await Promise.all(
-        ordered.map((s) =>
-          supabase.from("social_links").update({ sort_order: s.sort_order }).eq("id", s.id)
-        )
+      await supabase.from("social_links").upsert(
+        ordered.map((s) => ({ id: s.id, sort_order: s.sort_order }))
       );
       router.refresh();
     } catch {
@@ -63,7 +62,7 @@ export function SocialsManager({ profileId, initialSocialLinks }: Props) {
   const addSocial = async () => {
     if (!newUrl) return;
 
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("social_links")
       .insert({
         profile_id: profileId,
@@ -74,18 +73,20 @@ export function SocialsManager({ profileId, initialSocialLinks }: Props) {
       .select()
       .single();
 
-    if (data) {
-      setSocials([...socials, data]);
-      setNewPlatform(SOCIAL_PLATFORMS[0].id);
-      setNewUrl("");
-      setAdding(false);
-      router.refresh();
-    }
+    if (error || !data) return;
+
+    setSocials([...socials, data]);
+    setNewPlatform(SOCIAL_PLATFORMS[0].id);
+    setNewUrl("");
+    setAdding(false);
+    router.refresh();
   };
 
   const deleteSocial = async (id: string) => {
+    const prev = socials;
     setSocials(socials.filter((s) => s.id !== id));
-    await supabase.from("social_links").delete().eq("id", id);
+    const { error } = await supabase.from("social_links").delete().eq("id", id);
+    if (error) setSocials(prev);
     router.refresh();
   };
 
@@ -95,8 +96,11 @@ export function SocialsManager({ profileId, initialSocialLinks }: Props) {
   };
 
   const saveEdit = async (id: string) => {
+    if (!editUrl) return;
+    const prev = socials;
     setSocials(socials.map((s) => (s.id === id ? { ...s, url: editUrl } : s)));
-    await supabase.from("social_links").update({ url: editUrl }).eq("id", id);
+    const { error } = await supabase.from("social_links").update({ url: editUrl }).eq("id", id);
+    if (error) setSocials(prev);
     setEditingId(null);
     setEditUrl("");
     router.refresh();
@@ -167,20 +171,12 @@ export function SocialsManager({ profileId, initialSocialLinks }: Props) {
 
       {/* Empty state */}
       {socials.length === 0 && !adding && (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed py-16 text-center" style={{ borderColor: "var(--border)" }}>
-          <div className="mb-3 text-4xl">🌐</div>
-          <h3 className="mb-1 text-lg font-bold">No social links yet</h3>
-          <p className="mb-4 text-sm" style={{ color: "var(--text3)" }}>
-            Add your social media profiles
-          </p>
-          <button
-            onClick={() => setAdding(true)}
-            className="rounded-lg px-5 py-2.5 text-sm font-semibold text-white"
-            style={{ background: "linear-gradient(135deg, var(--accent), #ec4899)" }}
-          >
-            + Add Social Link
-          </button>
-        </div>
+        <EmptyState
+          type="socials"
+          title="No social links yet"
+          description="Add your social media profiles"
+          action={{ label: "+ Add Social Link", onClick: () => setAdding(true) }}
+        />
       )}
 
       {/* Social links list */}

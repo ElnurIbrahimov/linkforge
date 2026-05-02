@@ -10,6 +10,55 @@ export interface SmartRankingStats {
   ready: boolean;
 }
 
+export interface SmartLinkParam {
+  id: string;
+  title: string;
+  url: string;
+  icon: string;
+  thumbnail_url: string;
+  link_type: string;
+  alpha: number;
+  beta: number;
+  confidence: string;
+  sort_position: number;
+}
+
+function gammaSample(shape: number): number {
+  if (shape < 1) return gammaSample(shape + 1) * Math.pow(Math.random(), 1 / shape);
+  let d = shape - 1 / 3;
+  let c = 1 / Math.sqrt(9 * d);
+  while (true) {
+    let x: number, v: number;
+    do {
+      x = normalSample();
+      v = 1 + c * x;
+    } while (v <= 0);
+    v = v * v * v;
+    let u = Math.random();
+    if (u < 1 - 0.0331 * (x * x) * (x * x)) return d * v;
+    if (Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
+  }
+}
+
+function normalSample(): number {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+export function thompsonSample(alpha: number, beta: number): number {
+  const g1 = gammaSample(alpha);
+  const g2 = gammaSample(beta);
+  return g1 / (g1 + g2);
+}
+
+export function thompsonSort<T extends { alpha: number; beta: number }>(links: T[]): T[] {
+  const samples = links.map(l => ({ link: l, sample: thompsonSample(l.alpha, l.beta) }));
+  samples.sort((a, b) => b.sample - a.sample);
+  return samples.map(s => s.link);
+}
+
 export function buildSegmentKey(deviceType: string, country: string | null, hour: number): string {
   const device = deviceType || "*";
   const region = country || "*";
@@ -72,4 +121,17 @@ export async function getSmartRankedLinks(
   });
   if (error || !data) return [];
   return (data as { id: string }[]).map((r) => r.id);
+}
+
+export async function getSmartRankingParams(
+  profileId: string,
+  segmentKey: string
+): Promise<SmartLinkParam[]> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase.rpc("get_smart_ranking_params", {
+    p_profile_id: profileId,
+    p_segment_key: segmentKey,
+  });
+  if (error || !data) return [];
+  return data as SmartLinkParam[];
 }
