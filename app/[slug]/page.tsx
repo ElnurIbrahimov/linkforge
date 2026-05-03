@@ -6,7 +6,7 @@ import { createReadOnlyClient } from "@/lib/supabase/readonly";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDeviceType } from "@/lib/analytics";
-import { getSmartRankingParams, thompsonSort, valueAwareThompsonSort } from "@/lib/smart-ordering";
+import { getSmartRankingParams, thompsonSort, valueAwareThompsonSort, ucb1Sort, epsilonGreedySelect, type SmartLinkParam } from "@/lib/smart-ordering";
 import { buildContextKey } from "@/lib/context-key";
 import {
   buildDecisionKey,
@@ -17,6 +17,36 @@ import {
 
 
 export const revalidate = 300;
+
+const SORT_MODE = (process.env.SMART_SORT_MODE ?? "thompson") as "thompson" | "ucb1" | "epsilon_greedy";
+
+type SmartLinkWithWeights = SmartLinkParam & { weightClick: number; weightVerifiedEmail: number; weightConversion: number };
+
+function getSortedLinks(links: SmartLinkParam[], weights: { click: number; email: number; conversion: number }): SmartLinkParam[] {
+  switch (SORT_MODE) {
+    case "ucb1":
+      return ucb1Sort(links);
+    case "epsilon_greedy": {
+      const totalVisits = links.reduce((s, l) => s + l.alpha + l.beta, 0);
+      const armsWithVisits = links.map(l => ({
+        id: l.id,
+        alpha: l.alpha,
+        beta: l.beta,
+        visits: l.alpha + l.beta - 2,
+      }));
+      const bestId = epsilonGreedySelect(armsWithVisits, 0.1, totalVisits);
+      const thompsonSorted = valueAwareThompsonSort(links, weights.click, weights.email, weights.conversion);
+      const bestIdx = thompsonSorted.findIndex(l => l.id === bestId);
+      if (bestIdx > 0) {
+        const [best] = thompsonSorted.splice(bestIdx, 1);
+        thompsonSorted.unshift(best);
+      }
+      return thompsonSorted;
+    }
+    default:
+      return valueAwareThompsonSort(links, weights.click, weights.email, weights.conversion);
+  }
+}
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -110,12 +140,11 @@ export default async function SlugPage({ params, searchParams: searchParamsPromi
     .order("sort_order", { ascending: true });
 
   const rankedSmartLinks = smartLinks.length > 0
-    ? valueAwareThompsonSort(
-        smartLinks,
-        profile.smart_weight_click ?? 1.0,
-        profile.smart_weight_verified_email ?? 0.1,
-        profile.smart_weight_conversion ?? 1.0
-      )
+    ? getSortedLinks(smartLinks, {
+        click: profile.smart_weight_click ?? 1.0,
+        email: profile.smart_weight_verified_email ?? 0.1,
+        conversion: profile.smart_weight_conversion ?? 1.0,
+      })
     : smartLinks;
 
   let orderedLinks: typeof links = links || [];

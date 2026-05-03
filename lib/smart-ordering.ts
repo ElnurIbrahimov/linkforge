@@ -93,6 +93,58 @@ export function valueAwareThompsonSort<T extends SmartLinkParam>(
   return samples.map(s => s.link);
 }
 
+function ucb1Score(alpha: number, beta: number): number {
+  const visits = alpha + beta - 2;
+  if (visits === 0) return Infinity;
+  const mean = alpha / (alpha + beta);
+  const exploration = Math.sqrt(2 * Math.log(Math.max(1, visits)) / visits);
+  return mean + exploration;
+}
+
+export function ucb1Sort<T extends { alpha: number; beta: number }>(links: T[]): T[] {
+  return [...links].sort((a, b) => {
+    const scoreA = ucb1Score(a.alpha, a.beta);
+    const scoreB = ucb1Score(b.alpha, b.beta);
+    return scoreB - scoreA;
+  });
+}
+
+export interface BanditArm {
+  id: string;
+  alpha: number;
+  beta: number;
+  visits: number;
+}
+
+export function epsilonGreedySelect<T extends BanditArm>(
+  arms: T[],
+  epsilon = 0.1,
+  totalVisits: number
+): string {
+  if (Math.random() < epsilon) {
+    const weights = arms.map(a => Math.max(1, totalVisits - a.visits));
+    const totalWeight = weights.reduce((s, w) => s + w, 0);
+    let r = Math.random() * totalWeight;
+    for (let i = 0; i < arms.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return arms[i].id;
+    }
+    return arms[arms.length - 1].id;
+  }
+  const total = arms.reduce((s, a) => s + a.visits, 0);
+  let bestId = arms[0].id;
+  let bestScore = -Infinity;
+  for (const arm of arms) {
+    const visits = arm.visits === 0 ? arm.alpha + arm.beta - 2 : arm.visits;
+    const score = ucb1Score(arm.alpha, arm.beta);
+    if (score > bestScore) {
+      bestScore = score;
+      bestId = arm.id;
+    }
+  }
+  return bestId;
+}
+
 export async function getSmartOrderingStats(profileId: string): Promise<SmartRankingStats> {
   const supabase = createAdminClient();
 
