@@ -94,7 +94,7 @@ export async function PATCH(request: Request) {
     }
   }
 
-  invalidateProfileCache();
+  invalidateProfileCache(profile.slug);
   revalidatePublicPage(profile.slug);
 
   return NextResponse.json({ success: true });

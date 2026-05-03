@@ -128,7 +128,11 @@ export async function getProfile(slug?: string): Promise<{
 }
 
 export async function invalidateProfileCache(slug?: string): Promise<void> {
-  slugCache.clear();
+  if (slug) {
+    slugCache.delete(slug);
+  } else {
+    slugCache.clear();
+  }
   const redisClient = await getRedisClient();
   if (redisClient && slug) {
     try {
