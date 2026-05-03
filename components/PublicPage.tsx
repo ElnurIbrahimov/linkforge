@@ -44,6 +44,8 @@ interface Props {
   smartOrderingActive?: boolean;
   segmentKey?: string | null;
   profileId?: string;
+  decisionToken?: string;
+  clickTokens?: Map<string, string>;
 }
 
 const iconMap: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
@@ -85,7 +87,7 @@ function VisitorCounter({ slug, profileId }: { slug?: string; profileId?: string
     fetch(`/api/visitors?u=${encodeURIComponent(slug || "")}`)
       .then(r => r.json())
       .then(d => setCount(d.count))
-      .catch(() => {});
+      .catch(() => { /* visitor counter fetch is non-critical, ignore failure */ });
 
     const channel = supabase
       .channel(`visitors:${profileId}`)
@@ -93,7 +95,7 @@ function VisitorCounter({ slug, profileId }: { slug?: string; profileId?: string
         fetch(`/api/visitors?u=${encodeURIComponent(slug || "")}`)
           .then(r => r.json())
           .then(d => setCount(d.count))
-          .catch(() => {});
+          .catch(() => { /* visitor counter fetch is non-critical, ignore failure */ });
       })
       .subscribe();
 
@@ -132,7 +134,7 @@ function formatSegmentBadge(segmentKey: string): string {
   return segments.join(" in ") || "you";
 }
 
-export function PublicPage({ profile, links, socialLinks, slug, smartOrderingActive, segmentKey }: Props) {
+export function PublicPage({ profile, links, socialLinks, slug, smartOrderingActive, segmentKey, decisionToken, clickTokens }: Props) {
   const theme = useMemo(() => ({
     ...getTheme(profile.theme),
     ...(profile.custom_accent && { accent: profile.custom_accent }),
@@ -335,21 +337,17 @@ export function PublicPage({ profile, links, socialLinks, slug, smartOrderingAct
             return (
               <a
                 key={link.id}
-                href={link.url}
+                href={clickTokens?.get(link.id) ? `/r/${clickTokens.get(link.id)}` : link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => {
-                  const trackUrl = slug ? `/api/track?u=${encodeURIComponent(slug)}` : "/api/track";
-                  navigator.sendBeacon(trackUrl, JSON.stringify({ event_type: "link_click", link_id: link.id }));
-                }}
                  className={`bento-item group relative overflow-hidden backdrop-blur-3xl transition-all duration-500 ${
-                  isWide ? "col-span-full min-[430px]:col-span-2" : "col-span-full min-[430px]:col-span-1"
-                } ${isTall ? "row-span-1 sm:row-span-2" : ""} ${
-                  styleClasses
-                } flex flex-row items-center gap-4 p-4 min-[430px]:flex-col min-[430px]:justify-between min-[430px]:p-5 min-[430px]:gap-0`}
-                style={buttonStyle === "outline" 
-                  ? { background: "transparent", borderColor: "var(--theme-border)" }
-                  : { background: "var(--theme-card)", border: "1px solid var(--theme-border)" }}
+                   isWide ? "col-span-full min-[430px]:col-span-2" : "col-span-full min-[430px]:col-span-1"
+                 } ${isTall ? "row-span-1 sm:row-span-2" : ""} ${
+                   styleClasses
+                 } flex flex-row items-center gap-4 p-4 min-[430px]:flex-col min-[430px]:justify-between min-[430px]:p-5 min-[430px]:gap-0`}
+                 style={buttonStyle === "outline"
+                   ? { background: "transparent", borderColor: "var(--theme-border)" }
+                   : { background: "var(--theme-card)", border: "1px solid var(--theme-border)" }}
               >
                 <div
                   className="absolute inset-0 opacity-0 transition-opacity duration-700 group-hover:opacity-100"
@@ -389,7 +387,7 @@ export function PublicPage({ profile, links, socialLinks, slug, smartOrderingAct
               className="col-span-full mt-8 flex flex-col items-center justify-center rounded-[2rem] px-6 py-12 text-center backdrop-blur-2xl min-[430px]:mt-12 min-[430px]:rounded-[2.5rem] min-[430px]:px-8 min-[430px]:py-16 sm:col-span-2 sm:mt-0"
               style={{ background: "var(--theme-card)", border: "1px solid var(--theme-border)" }}
             >
-                <EmailCollector theme={theme} slug={slug} />
+                <EmailCollector theme={theme} slug={slug} decisionToken={decisionToken} />
             </div>
           )}
 
@@ -507,7 +505,7 @@ function CountdownTimer({ targetDate, title, accent, icon }: { targetDate: Date 
   );
 }
 
-function EmailCollector({ theme, slug }: { theme: { accent: string; bg: string; text: string; card: string; border: string }; slug?: string }) {
+function EmailCollector({ theme, slug, decisionToken }: { theme: { accent: string; bg: string; text: string; card: string; border: string }; slug?: string; decisionToken?: string }) {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -521,7 +519,7 @@ function EmailCollector({ theme, slug }: { theme: { accent: string; bg: string; 
       const res = await fetch(trackUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ event_type: "email_collect", email }),
+        body: JSON.stringify({ event_type: "email_collect", email, decision_token: decisionToken || undefined }),
       });
       if (res.ok) setSubmitted(true);
     } catch { /* network error — silent for visitor UX */ }
