@@ -27,10 +27,3 @@ export function getOptionalEnv(key: string): string | undefined {
   return process.env[key] || undefined;
 }
 
-export function validateEnvAtStartup(): void {
-  if (missing.length > 0) {
-    throw new Error(
-      `Cannot start: ${missing.length} required environment variables are missing: ${missing.join(", ")}. Copy .env.example to .env.local and set all values.`
-    );
-  }
-}
