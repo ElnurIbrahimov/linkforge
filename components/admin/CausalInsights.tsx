@@ -48,7 +48,10 @@ export function CausalInsights() {
         setInsights(data.insights || []);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => {
+        console.warn("Failed to fetch causal insights");
+        setLoading(false);
+      });
   }, []);
 
   return (

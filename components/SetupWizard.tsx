@@ -33,12 +33,15 @@ export function SetupWizard() {
           fetch("/setup/migration.sql")
             .then((r) => r.text())
             .then((sql) => setMigrationSql(sql))
-            .catch(() => { /* ignore */ });
+            .catch(() => { /* migration SQL fetch is non-critical in production */ });
           setStep("schema");
         }
       })
-      .catch(() => setStep("account"));
-}, []);
+      .catch(() => {
+        console.warn("Setup check failed, falling back to account step");
+        setStep("account");
+      });
+  }, []);
 
   // Account
   const [email, setEmail] = useState("");
@@ -255,6 +258,7 @@ export function SetupWizard() {
                       setCopied(true);
                       setTimeout(() => setCopied(false), 2000);
                     }).catch(() => {
+                      console.warn("Clipboard write failed");
                       setCopied(false);
                     });
                   }
@@ -281,7 +285,10 @@ export function SetupWizard() {
                         setStep("schema");
                       }
                     })
-                    .catch(() => setStep("schema"));
+                    .catch(() => {
+                      console.warn("Schema check RPC failed, showing schema step");
+                      setStep("schema");
+                    });
                 }, 500);
               }}
               className="mt-4 w-full rounded-lg py-2.5 text-sm font-semibold text-white transition-all hover:brightness-110"

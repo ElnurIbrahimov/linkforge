@@ -35,6 +35,7 @@ export function LinksManager({ profileId, initialLinks, clickCounts }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ link_ids: ordered.map((l) => l.id) }),
       }).catch(() => {
+        console.warn("Failed to reorder links, reverting");
         setLinks(links);
       });
       router.refresh();

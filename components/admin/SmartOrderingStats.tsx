@@ -9,6 +9,9 @@ interface SmartOrderingStatsData {
   segments_discovered: number;
   avg_predicted_ctr: number;
   ready: boolean;
+  total_conversions?: number;
+  total_conversion_value?: number;
+  avg_value_per_click?: number;
 }
 
 export function SmartOrderingStats({ profileId }: { profileId: string }) {
@@ -25,7 +28,10 @@ export function SmartOrderingStats({ profileId }: { profileId: string }) {
         return r.json();
       })
       .then((data) => setStats(data))
-      .catch(() => setFetchError(true));
+      .catch(() => {
+        console.warn("Failed to fetch smart ordering stats");
+        setFetchError(true);
+      });
   }, []);
 
   useEffect(() => {
@@ -91,6 +97,32 @@ export function SmartOrderingStats({ profileId }: { profileId: string }) {
           </div>
           <div className="mt-0.5 text-lg font-bold">{(stats.avg_predicted_ctr * 100).toFixed(1)}%</div>
         </div>
+        {stats.total_conversions !== undefined && (
+          <>
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--text3)" }}>
+                Conversions
+              </div>
+              <div className="mt-0.5 text-lg font-bold">{stats.total_conversions}</div>
+            </div>
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--text3)" }}>
+                Revenue
+              </div>
+              <div className="mt-0.5 text-lg font-bold">
+                {stats.total_conversion_value != null ? `$${stats.total_conversion_value.toFixed(2)}` : "—"}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--text3)" }}>
+                Value/Click
+              </div>
+              <div className="mt-0.5 text-lg font-bold">
+                {stats.avg_value_per_click != null ? `$${stats.avg_value_per_click.toFixed(3)}` : "—"}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {!stats.ready && (
