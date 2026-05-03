@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { buildSegmentKey } from "@/lib/context-key";
 
 export interface SmartRankingStats {
   enabled: boolean;
@@ -21,6 +22,12 @@ export interface SmartLinkParam {
   beta: number;
   confidence: string;
   sort_position: number;
+  verified_email_alpha?: number;
+  verified_email_beta?: number;
+  conversion_alpha?: number;
+  conversion_beta?: number;
+  avg_conversion_value?: number;
+  expected_value?: number;
 }
 
 function gammaSample(shape: number): number {
@@ -59,18 +66,31 @@ export function thompsonSort<T extends { alpha: number; beta: number }>(links: T
   return samples.map(s => s.link);
 }
 
-export function buildSegmentKey(deviceType: string, country: string | null, hour: number): string {
-  const device = deviceType || "*";
-  const region = country || "*";
-  const timeOfDay =
-    hour >= 6 && hour < 12
-      ? "morning"
-      : hour >= 12 && hour < 18
-        ? "afternoon"
-        : hour >= 18
-          ? "evening"
-          : "night";
-  return `${device}|${region}|${timeOfDay}`;
+export function valueAwareThompsonSort<T extends SmartLinkParam>(
+  links: T[],
+  weightClick: number,
+  weightVerifiedEmail: number,
+  weightConversion: number
+): T[] {
+  const samples = links.map(l => {
+    const clickSample = thompsonSample(l.alpha, l.beta);
+    const emailSample = thompsonSample(
+      l.verified_email_alpha ?? 0.001,
+      l.verified_email_beta ?? 0.999
+    );
+    const convSample = thompsonSample(
+      l.conversion_alpha ?? 0.001,
+      l.conversion_beta ?? 0.999
+    );
+    const avgValue = l.avg_conversion_value ?? 0;
+    const score =
+      clickSample * weightClick +
+      emailSample * weightVerifiedEmail +
+      convSample * avgValue * weightConversion;
+    return { link: l, sample: score };
+  });
+  samples.sort((a, b) => b.sample - a.sample);
+  return samples.map(s => s.link);
 }
 
 export async function getSmartOrderingStats(profileId: string): Promise<SmartRankingStats> {

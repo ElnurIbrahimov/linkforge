@@ -60,6 +60,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to verify" }, { status: 500 });
     }
 
+    const { data: updatedEmail } = await supabase
+      .from("collected_emails")
+      .select("id, profile_id, decision_id, click_id, link_id")
+      .eq("id", emailRecord.id)
+      .maybeSingle();
+
+    if (updatedEmail) {
+      await supabase.from("conversion_events").insert({
+        profile_id: updatedEmail.profile_id,
+        click_id: updatedEmail.click_id || null,
+        decision_id: updatedEmail.decision_id || null,
+        link_id: updatedEmail.link_id || null,
+        event_name: "email_verified",
+        value: 0.0,
+        currency: "USD",
+        source: "internal",
+      });
+    }
+
     logger.info("Email verified successfully", { email: emailRecord.email });
     return NextResponse.json({ ok: true, email: emailRecord.email });
   } catch (err) {

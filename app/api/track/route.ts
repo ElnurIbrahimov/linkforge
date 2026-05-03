@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import { zTrackEvent, validateWithSchema } from "@/lib/validations";
 import { getProfile } from "@/lib/profile-cache";
 import { computeSessionHash } from "@/lib/session-hash";
+import { parseDecisionToken } from "@/lib/ranking-decision-token";
 
 async function isRateLimitedPersistent(
   supabase: ReturnType<typeof createAdminClient>,
@@ -78,6 +79,38 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No profile" }, { status: 404 });
     }
 
+    const decision_token = typeof body.decision_token === "string" ? body.decision_token : null;
+    let decisionId: string | null = null;
+
+    if (decision_token && (event_type === "page_view" || event_type === "email_collect")) {
+      const tokenPayload = parseDecisionToken(decision_token);
+      if (tokenPayload && tokenPayload.profile_id === profile.id) {
+        const { data: decision } = await supabase
+          .from("ranking_decisions")
+          .select("id")
+          .eq("decision_key", tokenPayload.decision_key)
+          .maybeSingle();
+        decisionId = decision?.id ?? null;
+
+        if (!decision && event_type === "email_collect") {
+          await supabase.from("ranking_decisions").insert({
+            profile_id: tokenPayload.profile_id,
+            slug: tokenPayload.slug,
+            context_key: tokenPayload.context_key,
+            decision_key: tokenPayload.decision_key,
+            ordered_link_ids: tokenPayload.link_ids,
+            link_positions: tokenPayload.positions,
+          });
+          const { data: newDecision } = await supabase
+            .from("ranking_decisions")
+            .select("id")
+            .eq("decision_key", tokenPayload.decision_key)
+            .maybeSingle();
+          decisionId = newDecision?.id ?? null;
+        }
+      }
+    }
+
     // Validate link_id belongs to this profile (prevents analytics fraud)
     if (event_type === "link_click" && link_id) {
       const { data: link } = await supabase
@@ -92,7 +125,10 @@ export async function POST(request: NextRequest) {
     }
 
     // Handle email collection
-    if (event_type === "email_collect" && profile.collect_emails) {
+    if (event_type === "email_collect") {
+      if (!profile.collect_emails) {
+        return NextResponse.json({ error: "Email collection is disabled" }, { status: 403 });
+      }
       // Honeypot check: if website field is present, it's a bot
       if (body.website) {
         return NextResponse.json({ ok: true }); // silently succeed, don't process
@@ -132,6 +168,8 @@ export async function POST(request: NextRequest) {
         email,
         verify_token: verifyToken,
         verify_token_expires_at: verifyTokenExpiresAt,
+        decision_token: decision_token || null,
+        decision_id: decisionId,
       });
 
       // Queue webhook for async delivery (cron processor handles retries)
@@ -189,6 +227,7 @@ export async function POST(request: NextRequest) {
       utm_source: utm_source || null,
       utm_medium: utm_medium || null,
       utm_campaign: utm_campaign || null,
+      metadata: decisionId ? { decision_id: decisionId } : undefined,
     });
 
     // Broadcast page_view for real-time visitor count updates

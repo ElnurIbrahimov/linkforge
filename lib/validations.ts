@@ -29,6 +29,28 @@ export const zFontId = z.enum([
 
 export const zEventType = z.enum(["page_view", "link_click", "email_collect"]);
 
+export const zRankingDecision = z.object({
+  profile_id: z.string().regex(UUID_RE),
+  slug: z.string().max(100),
+  context_key: z.string().max(100),
+  decision_key: z.string().max(100),
+  ordered_link_ids: z.array(z.string().regex(UUID_RE)),
+  link_positions: z.array(z.number().int().min(0)),
+  utm_source: z.string().max(100).optional(),
+  utm_medium: z.string().max(100).optional(),
+  utm_campaign: z.string().max(100).optional(),
+  referrer_class: z.string().max(50).optional(),
+});
+
+export const zConversionEvent = z.object({
+  lf_click_id: z.string().regex(UUID_RE, "Invalid lf_click_id format").optional(),
+  event_name: z.string().min(1).max(100),
+  value: z.number().min(0).default(0),
+  currency: z.string().max(10).default("USD"),
+  external_id: z.string().max(200).optional(),
+  metadata: z.record(z.unknown()).optional(),
+});
+
 export const zProfileUpdate = z.object({
   display_name: z.string().max(75, "Display name must be 75 characters or less").optional(),
   bio: z.string().max(160, "Bio must be 160 characters or less").nullable().optional(),
@@ -52,6 +74,11 @@ export const zProfileUpdate = z.object({
     .optional(),
   ga_tracking_id: z.string().regex(/^G-[A-Z0-9]+$/i, "Invalid GA ID format").nullable().optional(),
   fb_pixel_id: z.string().regex(/^\d+$/, "Invalid FB Pixel ID format").nullable().optional(),
+  smart_weight_click: z.number().min(0).max(10).optional(),
+  smart_weight_verified_email: z.number().min(0).max(10).optional(),
+  smart_weight_conversion: z.number().min(0).max(10).optional(),
+  smart_default_conversion_value: z.number().min(0).max(1000000).optional(),
+  inbound_conversion_secret: z.string().min(16).max(200).optional(),
 });
 
 export const zLink = z.object({

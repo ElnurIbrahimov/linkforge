@@ -1,7 +1,7 @@
-import { createHmac, timingSafeEqual } from "crypto";
-import { getEnv } from "@/lib/env";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { getTokenSecret } from "@/lib/env";
 
-const SECRET = getEnv("TOKEN_SECRET");
+const SECRET = getTokenSecret();
 const ALGORITHM = "sha256";
 const DECISION_TTL_MS = 30 * 60 * 1000;
 const CLICK_TTL_MS = 60 * 60 * 1000;

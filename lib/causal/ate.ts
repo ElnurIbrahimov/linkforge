@@ -115,6 +115,21 @@ export interface ATEResult {
   confoundedness_score: number;
 }
 
+function parseCoeffs(envKey: string, fallback: number[]): number[] {
+  const val = process.env[envKey];
+  if (!val) return fallback;
+  try {
+    const parsed = JSON.parse(val);
+    if (Array.isArray(parsed) && parsed.every((v: unknown) => typeof v === "number")) return parsed;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const PROPENSITY_COEFFS = parseCoeffs("CAUSAL_PROPENSITY_COEFFS", [0.3, 0.1, 0.05, 0.02, 0.08, 0.15]);
+const OUTCOME_COEFFS = parseCoeffs("CAUSAL_OUTCOME_COEFFS", [0.05, 0.02, -0.01, 0.01, 0.03, 0.05]);
+
 export function computeATE(
   treated: OutcomeRecord[],
   control: OutcomeRecord[],
@@ -125,10 +140,7 @@ export function computeATE(
     return { ate: 0, ci_lower: 0, ci_upper: 0, p_value: 1, control_sample_size: 0, treatment_sample_size: 0, confoundedness_score: 0 };
   }
 
-  const propensityCoeffs = [0.3, 0.1, 0.05, 0.02, 0.08, 0.15];
-  const outcomeCoeffs = [0.05, 0.02, -0.01, 0.01, 0.03, 0.05];
-
-  const { ate, ateVariance } = computeATEWithDR(treated, control, propensityCoeffs, outcomeCoeffs);
+  const { ate, ateVariance } = computeATEWithDR(treated, control, PROPENSITY_COEFFS, OUTCOME_COEFFS);
 
   const bootstrapATES: number[] = [];
   for (let i = 0; i < bootstrapIterations; i++) {
@@ -136,7 +148,7 @@ export function computeATE(
     const resampledTreated = indices.map(idx => treated[idx]);
     const ctrlIndices = Array.from({ length: control.length }, () => Math.floor(Math.random() * control.length));
     const resampledControl = ctrlIndices.map(idx => control[idx]);
-    const { ate: bootATE } = computeATEWithDR(resampledTreated, resampledControl, propensityCoeffs, outcomeCoeffs);
+    const { ate: bootATE } = computeATEWithDR(resampledTreated, resampledControl, PROPENSITY_COEFFS, OUTCOME_COEFFS);
     bootstrapATES.push(bootATE);
   }
 
@@ -150,7 +162,7 @@ export function computeATE(
   const ateStdErr = Math.sqrt(ateVariance);
   const p_value = ateStdErr > 0 ? 2 * (1 - normalCDF(Math.abs(ate) / ateStdErr)) : 1;
 
-  const confoundedness_score = computeConfoundedness(treated, control, propensityCoeffs);
+  const confoundedness_score = computeConfoundedness(treated, control, PROPENSITY_COEFFS);
 
   return {
     ate,

@@ -11,9 +11,11 @@ interface Props {
   slug: string;
   smartOrderingActive: boolean;
   segmentKey: string | null;
+  decisionToken?: string;
+  clickTokens?: Map<string, string>;
 }
 
-export function PublicPageShell({ profile, links, socialLinks, slug, smartOrderingActive, segmentKey }: Props) {
+export function PublicPageShell({ profile, links, socialLinks, slug, smartOrderingActive, segmentKey, decisionToken, clickTokens }: Props) {
   return (
     <ErrorBoundary
       fallback={
@@ -34,6 +36,8 @@ export function PublicPageShell({ profile, links, socialLinks, slug, smartOrderi
         smartOrderingActive={smartOrderingActive}
         segmentKey={segmentKey}
         profileId={profile.id}
+        decisionToken={decisionToken}
+        clickTokens={clickTokens}
       />
     </ErrorBoundary>
   );

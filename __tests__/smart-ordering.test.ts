@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { buildSegmentKey, thompsonSample, thompsonSort } from "@/lib/smart-ordering";
+import { thompsonSample, thompsonSort } from "@/lib/smart-ordering";
+import { buildSegmentKey } from "@/lib/context-key";
 
 describe("buildSegmentKey", () => {
   it("builds a key from device, country, and time of day", () => {

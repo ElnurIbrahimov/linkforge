@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { getOptionalEnv } from "@/lib/env";
 
 interface CachedProfile {
   id: string;
@@ -15,6 +16,24 @@ const IN_MEMORY_TTL_MS = 5_000;
 const IN_MEMORY_MAX_SIZE = 500;
 
 const slugCache = new Map<string, CachedProfile>();
+
+let redis: import("@upstash/redis").Redis | null = null;
+
+async function getRedisClient() {
+  const redisUrl = getOptionalEnv("REDIS_URL");
+  if (!redisUrl) return null;
+
+  if (!redis) {
+    try {
+      const { Redis } = await import("@upstash/redis");
+      redis = new Redis({ url: redisUrl, token: getOptionalEnv("REDIS_TOKEN") || "" });
+    } catch (err) {
+      logger.warn("Failed to init Redis client", { error: String(err) });
+      return null;
+    }
+  }
+  return redis;
+}
 
 function cleanStaleInMemoryEntries() {
   const now = Date.now();
@@ -44,9 +63,22 @@ export async function getProfile(slug?: string): Promise<{
 
   const now = Date.now();
 
-  const cached = slugCache.get(slug);
-  if (cached && now - cached.fetchedAt < IN_MEMORY_TTL_MS) {
-    return cached;
+  const redisClient = await getRedisClient();
+
+  if (redisClient) {
+    try {
+      const cached = await redisClient.get<CachedProfile>(`profile:${slug}`);
+      if (cached && now - cached.fetchedAt < IN_MEMORY_TTL_MS) {
+        return cached;
+      }
+    } catch (err) {
+      logger.warn("Redis get failed, falling back to in-memory", { error: String(err) });
+    }
+  }
+
+  const memoryCached = slugCache.get(slug);
+  if (memoryCached && now - memoryCached.fetchedAt < IN_MEMORY_TTL_MS) {
+    return memoryCached;
   }
 
   cleanStaleInMemoryEntries();
@@ -60,8 +92,8 @@ export async function getProfile(slug?: string): Promise<{
 
   if (error || !data) {
     logger.warn("Profile cache miss: failed to fetch", { error: error?.message, slug });
-    if (cached && now - cached.fetchedAt < 60_000) {
-      return cached;
+    if (memoryCached && now - memoryCached.fetchedAt < 60_000) {
+      return memoryCached;
     }
     return null;
   }
@@ -79,9 +111,41 @@ export async function getProfile(slug?: string): Promise<{
   };
 
   slugCache.set(slug, entry);
+
+  if (redisClient) {
+    try {
+      await redisClient.set(`profile:${slug}`, entry, { ex: 5 });
+    } catch (err) {
+      logger.warn("Redis set failed", { error: String(err) });
+    }
+  }
+
   return entry;
 }
 
-export function invalidateProfileCache(): void {
+export async function invalidateProfileCache(slug?: string): Promise<void> {
   slugCache.clear();
+  const redisClient = await getRedisClient();
+  if (redisClient && slug) {
+    try {
+      await redisClient.del(`profile:${slug}`);
+    } catch (err) {
+      logger.warn("Redis del failed", { error: String(err) });
+    }
+  }
+}
+
+export async function invalidateAllProfileCache(): Promise<void> {
+  slugCache.clear();
+  const redisClient = await getRedisClient();
+  if (redisClient) {
+    try {
+      const keys = await redisClient.keys("profile:*");
+      if (keys.length > 0) {
+        await redisClient.del(...keys);
+      }
+    } catch (err) {
+      logger.warn("Redis keys del failed", { error: String(err) });
+    }
+  }
 }

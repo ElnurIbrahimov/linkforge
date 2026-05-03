@@ -4,6 +4,10 @@ import { NextRequest } from "next/server";
  * Verify that a request originates from the same site (CSRF protection).
  * Checks Origin header first, falls back to Referer.
  * Returns true if the request is safe, false if it should be rejected.
+ *
+ * Note: The /api/track endpoint is intentionally excluded — it's a public beacon
+ * called from visitor browsers in iframes and does not perform any state-changing
+ * mutations beyond analytics logging, which is rate-limited and validated.
  */
 export function verifyCsrf(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
