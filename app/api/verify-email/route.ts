@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { zVerifyEmailToken, validateWithSchema } from "@/lib/validations";
 
 /**
  * Verify email with token.
@@ -8,16 +9,18 @@ import { logger } from "@/lib/logger";
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { token } = body;
-
-    if (!token || typeof token !== "string") {
-      return NextResponse.json({ error: "Token required" }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
-    if (token.length !== 32) {
-      return NextResponse.json({ error: "Invalid token" }, { status: 400 });
+    const validation = validateWithSchema(zVerifyEmailToken, body);
+    if (!validation.success || !validation.data) {
+      return NextResponse.json({ error: validation.errors?.[0] || "Invalid request" }, { status: 400 });
     }
+    const { token } = validation.data;
 
     const supabase = createAdminClient();
 

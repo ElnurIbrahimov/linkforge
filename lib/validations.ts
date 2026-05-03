@@ -153,6 +153,21 @@ export const zSetupInput = z.object({
   links: z.array(zSetupLink).max(50, "Maximum 50 links allowed"),
 });
 
+export const zUnfurlPayload = z.object({
+  url: z.string().min(1).max(500),
+});
+
+export const zVerifyEmailToken = z.object({
+  token: z.string().length(32, "Token must be exactly 32 characters"),
+});
+
+export const zImportLinksPayload = z.object({
+  url: z.string().url("Invalid URL").max(500).refine(
+    (v) => v.includes("linktr.ee"),
+    { message: "URL must be from Linktree" }
+  ),
+});
+
 export function validateWithSchema<T>(schema: z.ZodSchema<T>, data: unknown): {
   success: boolean;
   data?: T;

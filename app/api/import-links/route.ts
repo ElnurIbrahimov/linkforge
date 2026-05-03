@@ -5,6 +5,7 @@ import { validateLinkUrl } from "@/lib/sanitize";
 import { validateUrlForSsrf } from "@/lib/security";
 import { RATE_LIMIT, RATE_WINDOW_MS } from "@/lib/constants";
 import { logger } from "@/lib/logger";
+import { zImportLinksPayload, validateWithSchema } from "@/lib/validations";
 
 export async function POST(request: NextRequest) {
   try {
@@ -34,10 +35,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { url } = await request.json();
-    if (!url || !url.includes("linktr.ee")) {
-      return NextResponse.json({ error: "Please provide a valid Linktree URL" }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
+
+    const validation = validateWithSchema(zImportLinksPayload, body);
+    if (!validation.success || !validation.data) {
+      return NextResponse.json({ error: validation.errors?.[0] || "Invalid request" }, { status: 400 });
+    }
+    const { url } = validation.data;
 
     // Validate URL before fetching (SSRF protection)
     if (!validateUrlForSsrf(url)) {

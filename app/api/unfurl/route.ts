@@ -2,11 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { validateUrlForSsrf } from "@/lib/security";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { retry, fetchWithTimeout } from "@/lib/fetch-utils";
+import { zUnfurlPayload, validateWithSchema } from "@/lib/validations";
 
 export async function POST(request: NextRequest) {
   try {
-    const { url } = await request.json();
-    if (!url || !validateUrlForSsrf(url)) {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    }
+
+    const validation = validateWithSchema(zUnfurlPayload, body);
+    if (!validation.success || !validation.data) {
+      return NextResponse.json({ error: validation.errors?.[0] || "Invalid request" }, { status: 400 });
+    }
+    const { url } = validation.data;
+
+    if (!validateUrlForSsrf(url)) {
       return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
     }
 
