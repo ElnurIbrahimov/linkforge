@@ -5,6 +5,7 @@ import { sanitizeCSS } from "@/lib/sanitize";
 import { validateUrlForSsrf } from "@/lib/security";
 import { invalidateProfileCache } from "@/lib/profile-cache";
 import { revalidatePublicPage } from "@/lib/revalidation";
+import { logger } from "@/lib/logger";
 import { logIntervention } from "@/lib/causal/interventions";
 
 export async function PATCH(request: Request) {
@@ -87,7 +88,9 @@ export async function PATCH(request: Request) {
         profile.id,
         beforeRelevant,
         afterRelevant
-      ).catch(console.error);
+      ).catch((err) => {
+        logger.error("Failed to log intervention", { error: String(err), interventionType: "profile_update" });
+      });
     }
   }
 

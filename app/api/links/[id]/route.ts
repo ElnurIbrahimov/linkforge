@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthProfile } from "@/lib/supabase/auth";
+import { logger } from "@/lib/logger";
 import { logIntervention } from "@/lib/causal/interventions";
 import { revalidatePublicPage } from "@/lib/revalidation";
 import { zLinkPatch, validateWithSchema } from "@/lib/validations";
@@ -61,7 +62,9 @@ export async function PATCH(
     id,
     beforeLink,
     afterLink
-  ).catch(console.error);
+  ).catch((err) => {
+    logger.error("Failed to log intervention", { error: String(err), interventionType: "link_update" });
+  });
 
   revalidatePublicPage(profile.slug);
 
@@ -99,7 +102,9 @@ export async function DELETE(
       id,
       { id: deletedLink.id, title: deletedLink.title, url: deletedLink.url, icon: deletedLink.icon, link_type: deletedLink.link_type, enabled: deletedLink.enabled, sort_order: deletedLink.sort_order },
       {}
-    ).catch(console.error);
+    ).catch((err) => {
+      logger.error("Failed to log intervention", { error: String(err), interventionType: "link_delete" });
+    });
   }
 
   revalidatePublicPage(profile.slug);

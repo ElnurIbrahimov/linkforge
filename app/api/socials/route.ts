@@ -5,6 +5,7 @@ import { validateWithSchema } from "@/lib/validations";
 import type { SocialPlatformId } from "@/lib/types";
 import { SOCIAL_PLATFORMS } from "@/lib/types";
 import { revalidatePublicPage } from "@/lib/revalidation";
+import { logger } from "@/lib/logger";
 import { logIntervention } from "@/lib/causal/interventions";
 
 const VALID_PLATFORMS: SocialPlatformId[] = SOCIAL_PLATFORMS.map(p => p.id);
@@ -83,7 +84,9 @@ export async function POST(request: Request) {
     social.id,
     {},
     { id: social.id, platform: social.platform, url: social.url, sort_order: social.sort_order }
-  ).catch(console.error);
+  ).catch((err) => {
+    logger.error("Failed to log intervention", { error: String(err), interventionType: "social_create" });
+  });
 
   revalidatePublicPage(profile.slug);
 
@@ -123,7 +126,9 @@ export async function DELETE(request: Request) {
       id,
       { id: deletedSocial.id, platform: deletedSocial.platform, url: deletedSocial.url, sort_order: deletedSocial.sort_order },
       {}
-    ).catch(console.error);
+    ).catch((err) => {
+      logger.error("Failed to log intervention", { error: String(err), interventionType: "social_delete" });
+    });
   }
 
   revalidatePublicPage(profile.slug);

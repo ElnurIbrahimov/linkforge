@@ -3,6 +3,7 @@ import { getAuthProfile } from "@/lib/supabase/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { z } from "zod";
 import { revalidatePublicPage } from "@/lib/revalidation";
+import { logger } from "@/lib/logger";
 import { logIntervention } from "@/lib/causal/interventions";
 
 const zReorder = z.object({
@@ -50,7 +51,9 @@ export async function POST(request: Request) {
       null,
       { links: beforeLinks.map(l => ({ id: l.id, sort_order: l.sort_order })) },
       { links: result.data.link_ids.map((id, idx) => ({ id, sort_order: idx })) }
-    ).catch(console.error);
+    ).catch((err) => {
+      logger.error("Failed to log intervention", { error: String(err), interventionType: "link_reorder" });
+    });
   }
 
   revalidatePublicPage(profile.slug);
