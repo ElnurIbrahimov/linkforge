@@ -1,6 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
-import { buildSegmentKey } from "@/lib/context-key";
 
 export interface SmartRankingStats {
   enabled: boolean;
@@ -16,7 +15,7 @@ export interface SmartLinkParam {
   title: string;
   url: string;
   icon: string;
-  thumbnail_url: string;
+  thumbnail_url: string | null;
   link_type: string;
   alpha: number;
   beta: number;
@@ -95,7 +94,7 @@ export function valueAwareThompsonSort<T extends SmartLinkParam>(
 
 function ucb1Score(alpha: number, beta: number): number {
   const visits = alpha + beta - 2;
-  if (visits === 0) return Infinity;
+  if (visits <= 0) return Infinity;
   const mean = alpha / (alpha + beta);
   const exploration = Math.sqrt(2 * Math.log(Math.max(1, visits)) / visits);
   return mean + exploration;
@@ -121,6 +120,7 @@ export function epsilonGreedySelect<T extends BanditArm>(
   epsilon = 0.1,
   totalVisits: number
 ): string {
+  if (arms.length === 0) throw new Error("Cannot select from empty arms");
   if (Math.random() < epsilon) {
     const weights = arms.map(a => Math.max(1, totalVisits - a.visits));
     const totalWeight = weights.reduce((s, w) => s + w, 0);
@@ -131,7 +131,6 @@ export function epsilonGreedySelect<T extends BanditArm>(
     }
     return arms[arms.length - 1].id;
   }
-  const total = arms.reduce((s, a) => s + a.visits, 0);
   let bestId = arms[0].id;
   let bestScore = -Infinity;
   for (const arm of arms) {

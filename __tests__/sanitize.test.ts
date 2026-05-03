@@ -31,10 +31,16 @@ describe("sanitizeCSS whitelist parser", () => {
     expect(result).toContain("color: red");
   });
 
-  it("allows url() for data URIs in background-image", () => {
-    const input = "div { background-image: url(data:image/svg+xml,base64); }";
+  it("allows url() for safe data image URIs in background-image", () => {
+    const input = "div { background-image: url(data:image/png;base64,abc); }";
     const result = sanitizeCSS(input);
     expect(result).toContain("background-image");
+  });
+
+  it("blocks url() for unsafe data URIs in background-image", () => {
+    const input = "div { background-image: url(data:text/html,<script>alert(1)</script>); }";
+    const result = sanitizeCSS(input);
+    expect(result).not.toContain("background-image");
   });
 
   it("allows gradient functions", () => {

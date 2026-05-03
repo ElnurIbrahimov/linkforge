@@ -52,15 +52,23 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Mark as verified (clear token and expiry)
-    const { error: updateError } = await supabase
+    // Mark as verified using the token as the condition (atomic check + update)
+    // This prevents race conditions: if two concurrent requests use the same token,
+    // only one will match the row since verify_token is set to null after update.
+    const { error: updateError, count } = await supabase
       .from("collected_emails")
       .update({ verified: true, verify_token: null, verify_token_expires_at: null })
+      .eq("verify_token", token)
       .eq("id", emailRecord.id);
 
     if (updateError) {
       logger.error("Email verification update failed", { error: updateError.message });
       return NextResponse.json({ error: "Failed to verify" }, { status: 500 });
+    }
+
+    // If count is 0, another concurrent request already consumed the token
+    if (count === 0) {
+      return NextResponse.json({ error: "Token already used" }, { status: 409 });
     }
 
     const { data: updatedEmail } = await supabase

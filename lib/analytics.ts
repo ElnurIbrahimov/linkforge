@@ -4,12 +4,14 @@ export function getDeviceType(userAgent: string): string {
   return "desktop";
 }
 
+import type { EventType } from "@/lib/types";
+
 export function getBrowser(userAgent: string): string {
   if (/firefox/i.test(userAgent)) return "Firefox";
   if (/edg/i.test(userAgent)) return "Edge";
+  if (/opera|opr/i.test(userAgent)) return "Opera";
   if (/chrome/i.test(userAgent)) return "Chrome";
   if (/safari/i.test(userAgent)) return "Safari";
-  if (/opera|opr/i.test(userAgent)) return "Opera";
   return "Other";
 }
 
@@ -26,7 +28,7 @@ export function aggregateLinkClicks(
 }
 
 interface AnalyticsEventRow {
-  event_type: string;
+  event_type: EventType;
   link_id: string | null;
   referrer: string | null;
   country: string | null;

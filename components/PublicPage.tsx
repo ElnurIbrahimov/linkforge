@@ -134,7 +134,7 @@ function formatSegmentBadge(segmentKey: string): string {
   return segments.join(" in ") || "you";
 }
 
-export function PublicPage({ profile, links, socialLinks, slug, smartOrderingActive, segmentKey, decisionToken, clickTokens }: Props) {
+export function PublicPage({ profile, links, socialLinks, slug, smartOrderingActive, segmentKey, profileId, decisionToken, clickTokens }: Props) {
   const theme = useMemo(() => ({
     ...getTheme(profile.theme),
     ...(profile.custom_accent && { accent: profile.custom_accent }),
@@ -392,7 +392,7 @@ export function PublicPage({ profile, links, socialLinks, slug, smartOrderingAct
           )}
 
           {/* Visitor Counter */}
-          <VisitorCounter slug={slug} />
+          <VisitorCounter slug={slug} profileId={profileId} />
           {smartOrderingActive && (
             <div className="col-span-full flex items-center justify-center gap-2 rounded-full py-2" style={{ color: "color-mix(in srgb, var(--theme-text) 50%, transparent)" }}>
               <Sparkles className="h-3 w-3" strokeWidth={1.5} style={{ color: "var(--accent)" }} />

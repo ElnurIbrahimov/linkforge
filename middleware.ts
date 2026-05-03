@@ -31,9 +31,8 @@ export default async function middleware(request: NextRequest) {
   const isAdminPath = path.startsWith("/admin");
   const isLoginPath = path === "/login";
   const isSetupPath = path === "/setup";
-  const isApiPath = path.startsWith("/api");
 
-  if (!isAdminPath && !isLoginPath && !isSetupPath && !isApiPath) {
+  if (!isAdminPath && !isLoginPath && !isSetupPath) {
     return supabaseResponse;
   }
 
@@ -56,5 +55,5 @@ export default async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/login", "/setup", "/api/:path*"],
+  matcher: ["/admin/:path*", "/login", "/setup"],
 };

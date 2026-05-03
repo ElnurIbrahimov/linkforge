@@ -14,7 +14,6 @@ function loadEnv() {
   }
 
   const tokenSecret = process.env.TOKEN_SECRET;
-  const isDev = process.env.NODE_ENV === "development" || process.env.NODE_ENV === undefined;
 
   if (!tokenSecret) {
     if (isDev) {
@@ -35,6 +34,8 @@ function loadEnv() {
 }
 
 const { missing, tokenSecret } = loadEnv();
+
+export const isDev = process.env.NODE_ENV === "development" || process.env.NODE_ENV === undefined;
 
 export function getEnv(key: "NEXT_PUBLIC_SUPABASE_URL" | "NEXT_PUBLIC_SUPABASE_ANON_KEY" | "SUPABASE_SERVICE_ROLE_KEY"): string {
   const value = process.env[key];

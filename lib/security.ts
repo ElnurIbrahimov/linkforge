@@ -91,7 +91,6 @@ export function isLocalhost(hostname: string): boolean {
  * - fc00::/7 (IPv6 unique local)
  */
 function isPrivateIp(hostname: string): boolean {
-  // IPv4 private ranges
   if (hostname.startsWith("10.")) return true;
   if (hostname.startsWith("172.")) {
     const parts = hostname.split(".");
@@ -102,12 +101,10 @@ function isPrivateIp(hostname: string): boolean {
   }
   if (hostname.startsWith("192.168.")) return true;
   if (hostname.startsWith("192.0.2.")) return true;
-  
-  // IPv6 private range (fc00::/7)
-  if (hostname.toLowerCase().startsWith("fc") || hostname.toLowerCase().startsWith("fd")) {
-    return true;
-  }
-  
+  if (hostname.startsWith("100.64.") || hostname.startsWith("100.65.") || hostname.startsWith("100.66.") || hostname.startsWith("100.67.") || hostname.startsWith("100.68.") || hostname.startsWith("100.69.") || hostname.startsWith("100.70.") || hostname.startsWith("100.71.")) return true;
+  if (hostname.startsWith("198.18.") || hostname.startsWith("198.19.")) return true;
+  if (hostname.startsWith("0.")) return true;
+  if (hostname.toLowerCase().startsWith("fc") || hostname.toLowerCase().startsWith("fd")) return true;
   return false;
 }
 

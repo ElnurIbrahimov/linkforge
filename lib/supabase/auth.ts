@@ -21,9 +21,8 @@ export async function getAuthProfile() {
     .eq("user_id", user.id)
     .single();
 
-  if (!profile) redirect("/setup");
-
   if (error) throw new Error(`Failed to load profile: ${error.message}`);
+  if (!profile) redirect("/setup");
 
   return { supabase, user, profile };
 }

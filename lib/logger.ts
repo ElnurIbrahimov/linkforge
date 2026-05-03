@@ -6,8 +6,7 @@
  */
 
 import { AsyncLocalStorage } from "async_hooks";
-
-const isDev = process.env.NODE_ENV === "development";
+import { isDev } from "@/lib/env";
 
 interface LogContext {
   requestId?: string;

@@ -41,6 +41,8 @@ export function SettingsEditor({ profile: initialProfile, collectedEmails }: Pro
       const data = await res.json().catch(() => null);
       setProfile(initialProfile);
       alert(data?.error || "Failed to save");
+      setSaving(false);
+      return;
     }
     setSaving(false);
     setSaved(true);

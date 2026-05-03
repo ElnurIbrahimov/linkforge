@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDeviceType } from "@/lib/analytics";
 import { getSmartRankingParams, thompsonSort, valueAwareThompsonSort, ucb1Sort, epsilonGreedySelect, type SmartLinkParam } from "@/lib/smart-ordering";
+import { validateGAId, validateFBPixelId } from "@/lib/sanitize";
 import { buildContextKey } from "@/lib/context-key";
 import {
   buildDecisionKey,
@@ -141,9 +142,9 @@ export default async function SlugPage({ params, searchParams: searchParamsPromi
 
   const rankedSmartLinks = smartLinks.length > 0
     ? getSortedLinks(smartLinks, {
-        click: profile.smart_weight_click ?? 1.0,
-        email: profile.smart_weight_verified_email ?? 0.1,
-        conversion: profile.smart_weight_conversion ?? 1.0,
+        click: profile.smart_weight_click,
+        email: profile.smart_weight_verified_email,
+        conversion: profile.smart_weight_conversion,
       })
     : smartLinks;
 
@@ -251,7 +252,7 @@ export default async function SlugPage({ params, searchParams: searchParamsPromi
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c').replace(/]]>/g, ']]\\u003e') }}
       />
       <PageViewTracker
         slug={slug}
@@ -271,25 +272,25 @@ export default async function SlugPage({ params, searchParams: searchParamsPromi
         decisionToken={decisionToken}
         clickTokens={linkClickTokens}
       />
-      {profile?.ga_tracking_id && (
+      {profile?.ga_tracking_id && validateGAId(profile.ga_tracking_id) && (
         <>
           <Script
-            src={`https://www.googletagmanager.com/gtag/js?id=${profile.ga_tracking_id}`}
+            src={`https://www.googletagmanager.com/gtag/js?id=${validateGAId(profile.ga_tracking_id)}`}
             strategy="afterInteractive"
           />
           <Script id="google-analytics" strategy="afterInteractive">
-            {`window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${profile.ga_tracking_id}');`}
+            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${validateGAId(profile.ga_tracking_id)}');`}
           </Script>
         </>
       )}
-      {profile?.fb_pixel_id && (
+      {profile?.fb_pixel_id && validateFBPixelId(profile.fb_pixel_id) && (
         <>
           <Script id="facebook-pixel" strategy="afterInteractive">
-            {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod.apply(n,arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${profile.fb_pixel_id}');fbq('track','PageView');`}
+            {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod.apply(n,arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${validateFBPixelId(profile.fb_pixel_id)}');fbq('track','PageView');`}
           </Script>
           <noscript>
             <img height="1" width="1" style={{ display: "none" }}
-              src={`https://www.facebook.com/tr?id=${profile.fb_pixel_id}&ev=PageView&noscript=1`}
+              src={`https://www.facebook.com/tr?id=${validateFBPixelId(profile.fb_pixel_id)}&ev=PageView&noscript=1`}
             />
           </noscript>
         </>

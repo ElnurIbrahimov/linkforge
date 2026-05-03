@@ -61,10 +61,6 @@ async function isRateLimitedPersistent(
   return data.allowed === false;
 }
 
-export async function GET(request: NextRequest) {
-  return POST(request);
-}
-
 export async function POST(request: NextRequest) {
   try {
     const userAgent = request.headers.get("user-agent") || "";

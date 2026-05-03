@@ -31,6 +31,11 @@ const DEMO_PROFILE: Profile = {
   retention_days: 90,
   smart_ordering_enabled: false,
   smart_link_ids: null,
+  smart_weight_click: 1,
+  smart_weight_verified_email: 0.1,
+  smart_weight_conversion: 1,
+  smart_default_conversion_value: 0,
+  inbound_conversion_secret_hash: null,
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
 };

@@ -1,13 +1,18 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getTokenSecret } from "@/lib/env";
 
-const SECRET = getTokenSecret();
+let _secret: string | null = null;
+function getSecret(): string {
+  if (!_secret) _secret = getTokenSecret();
+  return _secret;
+}
+
 const ALGORITHM = "sha256";
 const DECISION_TTL_MS = 30 * 60 * 1000;
 const CLICK_TTL_MS = 60 * 60 * 1000;
 
 function sign(payload: string): string {
-  return createHmac(ALGORITHM, SECRET).update(payload).digest("base64url");
+  return createHmac(ALGORITHM, getSecret()).update(payload).digest("base64url");
 }
 
 function verifySig(payload: string, sig: string): boolean {

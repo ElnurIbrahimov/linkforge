@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createHash } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import { logger } from "@/lib/logger";
 import { zConversionEvent, validateWithSchema } from "@/lib/validations";
 
@@ -19,9 +19,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
-    const secretHeader =
-      request.headers.get("x-linkforge-conversion-secret") ||
-      request.headers.get("x-linkforge-secret");
+    const secretHeader = request.headers.get("x-linkforge-conversion-secret");
 
     if (!secretHeader) {
       return NextResponse.json({ error: "Missing conversion secret" }, { status: 401 });
@@ -59,7 +57,8 @@ export async function POST(request: NextRequest) {
     }
 
     const providedHash = createHash("sha256").update(secretHeader).digest("hex");
-    if (providedHash !== profile.inbound_conversion_secret_hash) {
+    const expectedHash = profile.inbound_conversion_secret_hash;
+    if (providedHash.length !== expectedHash.length || !timingSafeEqual(Buffer.from(providedHash), Buffer.from(expectedHash))) {
       return NextResponse.json({ error: "Invalid conversion secret" }, { status: 403 });
     }
 

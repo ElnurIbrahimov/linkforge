@@ -53,7 +53,8 @@ function predictOutcome(coeffs: number[], covariates: PropensityCovariates): num
   const deviceMobile = covariates.device_type === "mobile" ? 1 : 0;
   const deviceDesktop = covariates.device_type === "desktop" ? 1 : 0;
   const countryKnown = covariates.country && covariates.country !== "*" ? 1 : 0;
-  return Math.max(0, Math.min(1, dotProduct(coeffs, [0.05, 0.02, -0.01, 0.01, 0.03, 0.05])));
+  const linkKnown = covariates.link_id ? 1 : 0;
+  return Math.max(0, Math.min(1, logisticSigmoid(dotProduct(coeffs, [1, hourNorm, deviceMobile, deviceDesktop, countryKnown, linkKnown]))));
 }
 
 function computeATEWithDR(
@@ -74,10 +75,11 @@ function computeATEWithDR(
     if (e < 0.05 || e > 0.95) continue;
 
     let ipwTerm: number;
+    const outcome = record.converted ? 1 : 0;
     if (record.treatment === 1) {
-      ipwTerm = (record.converted ? 1 : 0 - m) / e;
+      ipwTerm = (outcome - m) / e;
     } else {
-      ipwTerm = (record.converted ? 1 : 0 - m) / (1 - e);
+      ipwTerm = (outcome - m) / (1 - e);
     }
 
     const drCorrection = m + ipwTerm;
@@ -184,10 +186,9 @@ function normalCDF(x: number): number {
   const p = 0.3275911;
 
   const sign = x < 0 ? -1 : 1;
-  x = Math.abs(x) / Math.sqrt(2);
+  const t = Math.abs(x) / Math.sqrt(2);
 
-  const t = 1.0 / (1.0 + p * x);
-  const y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
+  const y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-t * t);
 
   return 0.5 * (1.0 + sign * y);
 }

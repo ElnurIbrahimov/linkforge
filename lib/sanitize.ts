@@ -44,7 +44,7 @@ const URL_PROPERTIES = new Set([
 
 function isSafeUrlValue(value: string): boolean {
   const trimmed = value.trim().toLowerCase();
-  if (trimmed.startsWith("data:")) return true;
+  if (/^data:image\/(png|jpeg|gif|webp|svg\+xml);/i.test(trimmed)) return true;
   if (/^(linear|radial|conic)-gradient\(/i.test(trimmed)) return true;
   return false;
 }

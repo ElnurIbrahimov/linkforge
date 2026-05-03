@@ -31,6 +31,11 @@ export interface Profile {
   retention_days: number;
   smart_ordering_enabled: boolean;
   smart_link_ids: string[] | null;
+  smart_weight_click: number;
+  smart_weight_verified_email: number;
+  smart_weight_conversion: number;
+  smart_default_conversion_value: number;
+  inbound_conversion_secret_hash: string | null;
   created_at: string;
   updated_at: string;
 }
