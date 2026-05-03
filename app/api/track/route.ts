@@ -9,6 +9,21 @@ import { getProfile } from "@/lib/profile-cache";
 import { computeSessionHash } from "@/lib/session-hash";
 import { parseDecisionToken } from "@/lib/ranking-decision-token";
 
+const IN_MEMORY_WINDOW_MS = 60_000;
+const IN_MEMORY_MAX = 200;
+
+const inMemoryRateMap = new Map<string, number[]>();
+
+function isInMemoryRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const timestamps = inMemoryRateMap.get(ip) ?? [];
+  const valid = timestamps.filter((t) => now - t < IN_MEMORY_WINDOW_MS);
+  if (valid.length >= IN_MEMORY_MAX) return true;
+  valid.push(now);
+  inMemoryRateMap.set(ip, valid);
+  return false;
+}
+
 async function isRateLimitedPersistent(
   supabase: ReturnType<typeof createAdminClient>,
   rateKey: string,
@@ -40,6 +55,10 @@ export async function POST(request: NextRequest) {
     const ip = forwarded?.split(",")[0]?.trim() || "unknown";
     const rateKey = ip !== "unknown" ? `ip:${ip}` : `ua:${userAgent.slice(0, 120)}`;
     const supabase = createAdminClient();
+
+    if (isInMemoryRateLimited(ip)) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
 
     if (await isRateLimitedPersistent(supabase, rateKey)) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
