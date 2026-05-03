@@ -148,6 +148,29 @@ export async function getSmartRankingParams(
   segmentKey: string
 ): Promise<SmartLinkParam[]> {
   const supabase = createAdminClient();
+
+  const { data: cached } = await supabase
+    .from("smart_link_rankings_cache")
+    .select("link_ids, computed_at")
+    .eq("profile_id", profileId)
+    .eq("segment_key", segmentKey)
+    .maybeSingle();
+
+  const cacheAge = cached?.computed_at
+    ? Date.now() - new Date(cached.computed_at).getTime()
+    : Infinity;
+
+  if (cached && cacheAge < 5 * 60 * 1000) {
+    const linkIds = cached.link_ids as string[];
+    const { data: allParams } = await supabase.rpc("get_smart_ranking_params", {
+      p_profile_id: profileId,
+      p_segment_key: segmentKey,
+    });
+    if (!allParams) return [];
+    const paramMap = new Map((allParams as SmartLinkParam[]).map(p => [p.id, p]));
+    return linkIds.map(id => paramMap.get(id)).filter(Boolean) as SmartLinkParam[];
+  }
+
   const { data, error } = await supabase.rpc("get_smart_ranking_params", {
     p_profile_id: profileId,
     p_segment_key: segmentKey,

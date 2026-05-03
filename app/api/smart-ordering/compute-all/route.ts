@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { precomputeRankingsForProfile } from "@/lib/precompute-rankings";
+import type { SmartLinkParam } from "@/lib/smart-ordering";
 
 const CRON_SECRET = process.env.CRON_SECRET;
 
@@ -45,6 +47,29 @@ export async function GET(request: NextRequest) {
 
         if (updateError) {
           logger.error("Smart ordering cron: failed to update smart_link_ids", { profileId: profile.id, error: updateError.message });
+        }
+      }
+
+      const { data: profileData } = await supabase
+        .from("profiles")
+        .select("smart_weight_click, smart_weight_verified_email, smart_weight_conversion")
+        .eq("id", profile.id)
+        .single();
+
+      if (profileData) {
+        const { data: linkParams } = await supabase.rpc("get_smart_ranking_params", {
+          p_profile_id: profile.id,
+          p_segment_key: "*|*|*",
+        });
+
+        if (linkParams && Array.isArray(linkParams)) {
+          await precomputeRankingsForProfile(
+            profile.id,
+            linkParams as SmartLinkParam[],
+            profileData.smart_weight_click ?? 1.0,
+            profileData.smart_weight_verified_email ?? 0.1,
+            profileData.smart_weight_conversion ?? 1.0
+          );
         }
       }
 
