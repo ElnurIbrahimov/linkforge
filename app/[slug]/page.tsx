@@ -6,12 +6,21 @@ import { createReadOnlyClient } from "@/lib/supabase/readonly";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDeviceType } from "@/lib/analytics";
-import { buildSegmentKey, getSmartRankingParams, thompsonSort } from "@/lib/smart-ordering";
+import { getSmartRankingParams, thompsonSort, valueAwareThompsonSort } from "@/lib/smart-ordering";
+import { buildContextKey } from "@/lib/context-key";
+import {
+  buildDecisionKey,
+  buildDecisionToken,
+  buildClickToken,
+  type DecisionTokenPayload,
+} from "@/lib/ranking-decision-token";
+
 
 export const revalidate = 300;
 
 interface Props {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
 async function getProfile(slug: string) {
@@ -23,7 +32,7 @@ async function getProfile(slug: string) {
     .maybeSingle();
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
   const { data: profile } = await getProfile(slug);
 
@@ -51,8 +60,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function SlugPage({ params }: Props) {
+export default async function SlugPage({ params, searchParams: searchParamsPromise }: Props) {
   const { slug } = await params;
+  const searchParams = await searchParamsPromise;
   const { data: profile } = await getProfile(slug);
 
   if (!profile) redirect("/setup");
@@ -62,9 +72,13 @@ export default async function SlugPage({ params }: Props) {
   const country = headersList.get("x-vercel-ip-country") || "*";
   const hour = new Date().getHours();
   const smartOrderingEnabled = profile?.smart_ordering_enabled ?? false;
-  const segmentKey = smartOrderingEnabled
-    ? buildSegmentKey(getDeviceType(userAgent), country, hour)
-    : null;
+  const referrer = typeof searchParams?.referrer === "string" ? searchParams.referrer : null;
+  const utmSource = typeof searchParams?.utm_source === "string" ? searchParams.utm_source : null;
+  const utmMedium = typeof searchParams?.utm_medium === "string" ? searchParams.utm_medium : null;
+  const utmCampaign = typeof searchParams?.utm_campaign === "string" ? searchParams.utm_campaign : null;
+
+  const contextKey = buildContextKey(getDeviceType(userAgent), country, hour, referrer, utmSource);
+  const decisionKey = buildDecisionKey(profile.id, slug, contextKey);
 
   if (smartOrderingEnabled) {
     (await headers()).set("Cache-Control", "no-store");
@@ -84,7 +98,7 @@ export default async function SlugPage({ params }: Props) {
       .or(`starts_at.is.null,starts_at.lte.${now}`)
       .or(`expires_at.is.null,expires_at.gte.${now}`)
       .order("sort_order", { ascending: true }),
-    segmentKey ? getSmartRankingParams(profile.id, segmentKey) : Promise.resolve([]),
+    getSmartRankingParams(profile.id, contextKey),
   ]);
 
   const { data: links, error: linksError } = linksResult;
@@ -98,7 +112,7 @@ export default async function SlugPage({ params }: Props) {
   let orderedLinks: typeof links = links || [];
 
   if (smartLinks.length > 0) {
-    const sampledLinks = profile?.smart_ordering_enabled ? thompsonSort(smartLinks) : smartLinks;
+    const sampledLinks = profile?.smart_ordering_enabled ? rankedSmartLinks : smartLinks;
     const smartLinkIds = sampledLinks.map(l => l.id);
     const idOrder = new Map(smartLinkIds.map((id, idx) => [id, idx] as [string, number]));
     const linkItems = (orderedLinks as Array<typeof orderedLinks[0] & { link_type: string }>)
@@ -136,6 +150,53 @@ export default async function SlugPage({ params }: Props) {
     }
   }
 
+  const linkIds = orderedLinks
+    .filter((l: { link_type: string }) => l.link_type === "link")
+    .map((l: { id: string }) => l.id);
+  const positions = linkIds.map((_: string, i: number) => i);
+  const issuedAt = Date.now();
+
+  const decisionPayload: DecisionTokenPayload = {
+    profile_id: profile.id,
+    slug,
+    decision_key: decisionKey,
+    context_key: contextKey,
+    link_ids: linkIds,
+    positions,
+    issued_at: issuedAt,
+  };
+
+  const decisionToken = buildDecisionToken(decisionPayload);
+
+  const clickTokens = linkIds.map((linkId: string, i: number) =>
+    buildClickToken({
+      profile_id: profile.id,
+      slug,
+      decision_key: decisionKey,
+      link_id: linkId,
+      position: i,
+      issued_at: issuedAt,
+    })
+  );
+
+  const linkClickTokens = new Map<string, string>();
+  (orderedLinks as Array<{ id: string; link_type: string }>)
+    .filter((l) => l.link_type === "link")
+    .forEach((l: { id: string }, i: number) => {
+      linkClickTokens.set(l.id, clickTokens[i] ?? "");
+    });
+
+  const rankedSmartLinks = smartLinks.length > 0
+    ? valueAwareThompsonSort(
+        smartLinks,
+        profile.smart_weight_click ?? 1.0,
+        profile.smart_weight_verified_email ?? 0.1,
+        profile.smart_weight_conversion ?? 1.0
+      )
+    : smartLinks;
+  const rankedLinkIds = rankedSmartLinks.map(l => l.id);
+  const idOrder = new Map(rankedLinkIds.map((id, idx) => [id, idx] as [string, number]));
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
@@ -165,14 +226,23 @@ export default async function SlugPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <PageViewTracker slug={slug} profileId={profile.id} />
+      <PageViewTracker
+        slug={slug}
+        profileId={profile.id}
+        decisionToken={decisionToken}
+        utmSource={utmSource}
+        utmMedium={utmMedium}
+        utmCampaign={utmCampaign}
+      />
       <PublicPageShell
         profile={profile}
         links={orderedLinks}
         socialLinks={socialLinks || []}
         slug={slug}
         smartOrderingActive={smartLinks.length > 0}
-        segmentKey={smartLinks.length > 0 ? segmentKey : null}
+        segmentKey={smartLinks.length > 0 ? contextKey : null}
+        decisionToken={decisionToken}
+        clickTokens={linkClickTokens}
       />
       {profile?.ga_tracking_id && (
         <>
