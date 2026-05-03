@@ -109,6 +109,15 @@ export default async function SlugPage({ params, searchParams: searchParamsPromi
     .eq("profile_id", profile.id)
     .order("sort_order", { ascending: true });
 
+  const rankedSmartLinks = smartLinks.length > 0
+    ? valueAwareThompsonSort(
+        smartLinks,
+        profile.smart_weight_click ?? 1.0,
+        profile.smart_weight_verified_email ?? 0.1,
+        profile.smart_weight_conversion ?? 1.0
+      )
+    : smartLinks;
+
   let orderedLinks: typeof links = links || [];
 
   if (smartLinks.length > 0) {
@@ -185,17 +194,6 @@ export default async function SlugPage({ params, searchParams: searchParamsPromi
     .forEach((l: { id: string }, i: number) => {
       linkClickTokens.set(l.id, clickTokens[i] ?? "");
     });
-
-  const rankedSmartLinks = smartLinks.length > 0
-    ? valueAwareThompsonSort(
-        smartLinks,
-        profile.smart_weight_click ?? 1.0,
-        profile.smart_weight_verified_email ?? 0.1,
-        profile.smart_weight_conversion ?? 1.0
-      )
-    : smartLinks;
-  const rankedLinkIds = rankedSmartLinks.map(l => l.id);
-  const idOrder = new Map(rankedLinkIds.map((id, idx) => [id, idx] as [string, number]));
 
   const jsonLd = {
     "@context": "https://schema.org",
