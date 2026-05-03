@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateUrlForSsrf } from "@/lib/security";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { retry, fetchWithTimeout } from "@/lib/fetch-utils";
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,10 +21,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
     }
 
-    const res = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; LinkForge/1.0)" },
-      signal: AbortSignal.timeout(8000),
-    });
+    const res = await retry(
+      () => fetchWithTimeout(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; LinkForge/1.0)" }, timeoutMs: 8000 }),
+      3,
+      500
+    );
 
     if (!res.ok) return NextResponse.json({ error: "Could not fetch" }, { status: 400 });
 
