@@ -21,7 +21,7 @@ export async function GET() {
     }
 
     return NextResponse.json(
-      { status: "healthy" },
+      { status: "healthy", version: "1.0.0", timestamp: new Date().toISOString() },
       { status: 200, headers: { "Cache-Control": "no-store" } }
     );
   } catch (err) {
