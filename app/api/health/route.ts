@@ -12,6 +12,10 @@ export async function GET() {
     const supabase = createReadOnlyClient();
     const { error } = await supabase.from("profiles").select("id").limit(1);
 
+    const { count: failedWebhookCount } = await supabase
+      .from("failed_webhooks")
+      .select("*", { count: "exact", head: true });
+
     if (error) {
       logger.error("Health check failed: database error", { error: error.message });
       return NextResponse.json(
@@ -20,8 +24,16 @@ export async function GET() {
       );
     }
 
+    const isDegraded = failedWebhookCount !== null && failedWebhookCount > 0;
+    const status = isDegraded ? "degraded" : "healthy";
+
     return NextResponse.json(
-      { status: "healthy", version: "1.0.0", timestamp: new Date().toISOString() },
+      {
+        status,
+        version: "1.0.0",
+        timestamp: new Date().toISOString(),
+        ...(isDegraded && { failed_webhooks_count: failedWebhookCount }),
+      },
       { status: 200, headers: { "Cache-Control": "no-store" } }
     );
   } catch (err) {
