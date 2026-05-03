@@ -26,7 +26,11 @@ async function getRedisClient() {
   if (!redis) {
     try {
       const { Redis } = await import("@upstash/redis");
-      redis = new Redis({ url: redisUrl, token: getOptionalEnv("REDIS_TOKEN") || "" });
+      redis = new Redis({
+        url: redisUrl,
+        token: getOptionalEnv("REDIS_TOKEN") || "",
+        retry: { retries: 2 },
+      });
     } catch (err) {
       logger.warn("Failed to init Redis client", { error: String(err) });
       return null;
