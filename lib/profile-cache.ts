@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { getOptionalEnv } from "@/lib/env";
+import { incCounter } from "@/lib/metrics";
 
 interface CachedProfile {
   id: string;
@@ -73,6 +74,7 @@ export async function getProfile(slug?: string): Promise<{
     try {
       const cached = await redisClient.get<CachedProfile>(`profile:${slug}`);
       if (cached && now - cached.fetchedAt < IN_MEMORY_TTL_MS) {
+        incCounter("profile_cache_hits", { cache: "redis" });
         return cached;
       }
     } catch (err) {
@@ -82,6 +84,7 @@ export async function getProfile(slug?: string): Promise<{
 
   const memoryCached = slugCache.get(slug);
   if (memoryCached && now - memoryCached.fetchedAt < IN_MEMORY_TTL_MS) {
+    incCounter("profile_cache_hits", { cache: "memory" });
     return memoryCached;
   }
 
@@ -115,6 +118,8 @@ export async function getProfile(slug?: string): Promise<{
   };
 
   slugCache.set(slug, entry);
+
+  incCounter("profile_cache_hits", { cache: "db" });
 
   if (redisClient) {
     try {

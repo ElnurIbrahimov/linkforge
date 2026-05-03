@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { precomputeRankingsForProfile } from "@/lib/precompute-rankings";
+import { incCounter } from "@/lib/metrics";
 import type { SmartLinkParam } from "@/lib/smart-ordering";
 
 const CRON_SECRET = process.env.CRON_SECRET;
@@ -34,6 +35,7 @@ export async function GET(request: NextRequest) {
     if (error) {
       logger.error("Smart ordering cron: computation failed", { profileId: profile.id, error: error.message });
       failed++;
+      incCounter("smart_ordering_precompute_total", { status: "failed" });
     } else {
       const linkIds = data && typeof data === "object" && "link_ids" in (data as Record<string, unknown>)
         ? (data as { link_ids: string[] }).link_ids
@@ -74,6 +76,7 @@ export async function GET(request: NextRequest) {
       }
 
       computed++;
+      incCounter("smart_ordering_precompute_total", { status: "success" });
     }
   }
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { validateUrlForSsrf } from "@/lib/security";
+import { incCounter } from "@/lib/metrics";
 import * as crypto from "crypto";
 
 const CRON_SECRET = process.env.CRON_SECRET;
@@ -71,6 +72,7 @@ export async function GET(request: Request) {
       if (response.ok) {
         await supabase.from("webhook_queue").delete().eq("id", job.id);
         processed++;
+        incCounter("webhook_deliveries_total", { status: "success" });
         logger.info("Webhook delivered", { jobId: job.id, eventType: job.event_type });
       } else {
         // Server returned error - retry with exponential backoff
@@ -78,6 +80,7 @@ export async function GET(request: Request) {
         
         if (newAttempts >= 5) {
           await supabase.from("webhook_queue").delete().eq("id", job.id);
+          incCounter("webhook_deliveries_total", { status: "failed" });
           logger.warn("Webhook permanently failed after max retries", { 
             jobId: job.id, 
             status: response.status,
@@ -97,6 +100,7 @@ export async function GET(request: Request) {
       
       if (newAttempts >= 5) {
         await supabase.from("webhook_queue").delete().eq("id", job.id);
+        incCounter("webhook_deliveries_total", { status: "failed" });
         logger.warn("Webhook permanently failed", { 
           jobId: job.id, 
           error: String(err),
