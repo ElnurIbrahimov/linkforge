@@ -101,7 +101,13 @@ function isPrivateIp(hostname: string): boolean {
   }
   if (hostname.startsWith("192.168.")) return true;
   if (hostname.startsWith("192.0.2.")) return true;
-  if (hostname.startsWith("100.64.") || hostname.startsWith("100.65.") || hostname.startsWith("100.66.") || hostname.startsWith("100.67.") || hostname.startsWith("100.68.") || hostname.startsWith("100.69.") || hostname.startsWith("100.70.") || hostname.startsWith("100.71.")) return true;
+  if (hostname.startsWith("100.")) {
+    const parts = hostname.split(".");
+    if (parts.length >= 2) {
+      const second = parseInt(parts[1], 10);
+      if (second >= 64 && second <= 127) return true;
+    }
+  }
   if (hostname.startsWith("198.18.") || hostname.startsWith("198.19.")) return true;
   if (hostname.startsWith("0.")) return true;
   if (hostname.toLowerCase().startsWith("fc") || hostname.toLowerCase().startsWith("fd")) return true;

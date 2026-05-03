@@ -1,3 +1,5 @@
+export const isDev = process.env.NODE_ENV === "development" || process.env.NODE_ENV === undefined;
+
 function loadEnv() {
   const REQUIRED_ENV_VARS = {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -34,8 +36,6 @@ function loadEnv() {
 }
 
 const { missing, tokenSecret } = loadEnv();
-
-export const isDev = process.env.NODE_ENV === "development" || process.env.NODE_ENV === undefined;
 
 export function getEnv(key: "NEXT_PUBLIC_SUPABASE_URL" | "NEXT_PUBLIC_SUPABASE_ANON_KEY" | "SUPABASE_SERVICE_ROLE_KEY"): string {
   const value = process.env[key];
