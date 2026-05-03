@@ -14,6 +14,23 @@ const IN_MEMORY_MAX = 200;
 
 const inMemoryRateMap = new Map<string, number[]>();
 
+function getClientIp(request: NextRequest): string {
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    return vercelForwarded.split(",")[0]?.trim() || "unknown";
+  }
+
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0]?.trim() || "unknown";
+  }
+
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp) return realIp.trim();
+
+  return "unknown";
+}
+
 function isInMemoryRateLimited(ip: string): boolean {
   const now = Date.now();
   const timestamps = inMemoryRateMap.get(ip) ?? [];
@@ -51,8 +68,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const userAgent = request.headers.get("user-agent") || "";
-    const forwarded = request.headers.get("x-forwarded-for");
-    const ip = forwarded?.split(",")[0]?.trim() || "unknown";
+    const ip = getClientIp(request);
     const rateKey = ip !== "unknown" ? `ip:${ip}` : `ua:${userAgent.slice(0, 120)}`;
     const supabase = createAdminClient();
 
