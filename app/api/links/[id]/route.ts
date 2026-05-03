@@ -63,7 +63,7 @@ export async function PATCH(
     beforeLink,
     afterLink
   ).catch((err) => {
-    logger.error("Failed to log intervention", { error: String(err), interventionType: "link_update" });
+    logger.error("Failed to log intervention", { error: String(err), interventionType });
   });
 
   revalidatePublicPage(profile.slug);

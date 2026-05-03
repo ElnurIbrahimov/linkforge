@@ -85,7 +85,7 @@ export async function POST(request: Request) {
     {},
     { id: social.id, platform: social.platform, url: social.url, sort_order: social.sort_order }
   ).catch((err) => {
-    logger.error("Failed to log intervention", { error: String(err), interventionType: "social_create" });
+    logger.error("Failed to log intervention", { error: String(err), interventionType: "social_add" });
   });
 
   revalidatePublicPage(profile.slug);

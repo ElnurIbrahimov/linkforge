@@ -89,7 +89,7 @@ export async function PATCH(request: Request) {
         beforeRelevant,
         afterRelevant
       ).catch((err) => {
-        logger.error("Failed to log intervention", { error: String(err), interventionType: "profile_update" });
+        logger.error("Failed to log intervention", { error: String(err), interventionType });
       });
     }
   }

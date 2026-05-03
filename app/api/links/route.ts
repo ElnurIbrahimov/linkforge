@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     {},
     { id: link.id, title: link.title, url: link.url, icon: link.icon, link_type: link.link_type, enabled: link.enabled, sort_order: link.sort_order }
   ).catch((err) => {
-    logger.error("Failed to log intervention", { error: String(err), interventionType: "link_create" });
+    logger.error("Failed to log intervention", { error: String(err), interventionType: "link_add" });
   });
 
   revalidatePublicPage(profile.slug);
