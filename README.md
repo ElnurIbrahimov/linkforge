@@ -1,6 +1,7 @@
 # LinkForge — Self-Hosted Link-in-Bio Platform
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fyour-username%2Flinkforge&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY&envDescription=Supabase%20credentials%20from%20your%20project%20dashboard&project-name=linkforge&repository-name=linkforge)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FElnurIbrahimov%2Flinkforge&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY&envDescription=Get%20these%20from%20your%20Supabase%20project%20Settings%20%3E%20API&envLink=https%3A%2F%2Fsupabase.com%2Fdashboard&project-name=linkforge&repository-name=linkforge&integration-ids=oac_VqOgBHqhEoFTPzGkPd7L0iH6)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 The open-source Linktree alternative you actually own.
 
@@ -79,4 +80,4 @@ npm run dev
 
 ## License
 
-Single commercial license. Use on one domain.
+MIT — see [LICENSE](./LICENSE) for details.
